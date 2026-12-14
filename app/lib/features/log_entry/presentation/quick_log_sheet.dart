@@ -9,6 +9,7 @@ import '../../../core/widgets/widgets.dart';
 import '../../library/data/shop_repository.dart';
 import '../../library/data/shop_repository_provider.dart';
 import '../../library/domain/shop_aggregate.dart';
+import '../data/quick_categories_provider.dart';
 
 Future<void> showQuickLogSheet(
   BuildContext context, {
@@ -39,14 +40,6 @@ class QuickLogSheet extends ConsumerStatefulWidget {
 }
 
 class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
-  static const List<String> _quickCategories = <String>[
-    '本帮面馆',
-    '粤菜砂锅',
-    '潮汕火锅',
-    '日式烧鸟',
-    '咖啡甜品',
-  ];
-
   static const List<ShopStatus> _statusOrder = <ShopStatus>[
     ShopStatus.mustRevisit,
     ShopStatus.casual,
@@ -55,12 +48,19 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
   ];
 
   final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _newCategoryController = TextEditingController();
+  final FocusNode _newCategoryFocusNode = FocusNode();
   final TextEditingController _mustController = TextEditingController();
   final TextEditingController _avoidController = TextEditingController();
   final TextEditingController _priceController = TextEditingController();
   final TextEditingController _noteController = TextEditingController();
 
-  String _category = _quickCategories.first;
+  final List<String> _mustDishes = <String>[];
+  final List<String> _avoidDishes = <String>[];
+
+  late String _category;
+  bool _categoryTouched = false;
+  bool _addingCategory = false;
   ShopStatus _status = ShopStatus.mustRevisit;
   late String _collectionId = widget.initialCollectionId ?? 'col-private';
   NearbyPoi? _matchedPoi;
@@ -70,12 +70,16 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
   @override
   void initState() {
     super.initState();
+    final List<String> initialCategories = ref.read(quickCategoriesProvider);
+    _category = initialCategories.isNotEmpty ? initialCategories.first : '';
     _tryLocateNearby();
   }
 
   @override
   void dispose() {
     _nameController.dispose();
+    _newCategoryController.dispose();
+    _newCategoryFocusNode.dispose();
     _mustController.dispose();
     _avoidController.dispose();
     _priceController.dispose();
@@ -100,7 +104,7 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
           if (_nameController.text.trim().isEmpty) {
             _nameController.text = first.name;
           }
-          if (first.category.isNotEmpty) {
+          if (!_categoryTouched && first.category.isNotEmpty) {
             _category = first.category;
           }
           if (first.price != null && _priceController.text.isEmpty) {
@@ -112,6 +116,78 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
     if (mounted) {
       setState(() => _locating = false);
     }
+  }
+
+  void _selectCategory(String cat) {
+    setState(() {
+      _category = cat;
+      _categoryTouched = true;
+    });
+  }
+
+  Future<void> _deleteCategory(String cat, List<String> savedCategories) async {
+    if (savedCategories.contains(cat)) {
+      await ref.read(quickCategoriesProvider.notifier).removeCategory(cat);
+      if (!mounted) return;
+      final List<String> remaining = ref.read(quickCategoriesProvider);
+      setState(() {
+        if (_category == cat) {
+          _category = remaining.isNotEmpty ? remaining.first : '';
+        }
+      });
+      return;
+    }
+
+    setState(() {
+      if (_category == cat) {
+        _category = savedCategories.isNotEmpty ? savedCategories.first : '';
+      }
+    });
+  }
+
+  Future<void> _submitNewCategory() async {
+    final String name = _newCategoryController.text.trim();
+    if (name.isEmpty) return;
+    await ref.read(quickCategoriesProvider.notifier).addCategory(name);
+    if (!mounted) return;
+    setState(() {
+      _category = name;
+      _categoryTouched = true;
+      _addingCategory = false;
+      _newCategoryController.clear();
+    });
+  }
+
+  void _addDishes({
+    required TextEditingController controller,
+    required List<String> target,
+  }) {
+    final List<String> items = _splitItems(controller.text);
+    if (items.isEmpty) return;
+    setState(() {
+      for (final String item in items) {
+        if (!target.contains(item)) {
+          target.add(item);
+        }
+      }
+      controller.clear();
+    });
+  }
+
+  void _removeDish(List<String> target, String dish) {
+    setState(() {
+      target.remove(dish);
+    });
+  }
+
+  List<String> _collectDishes(List<String> added, String pendingRaw) {
+    final List<String> merged = <String>[...added];
+    for (final String item in _splitItems(pendingRaw)) {
+      if (!merged.contains(item)) {
+        merged.add(item);
+      }
+    }
+    return merged;
   }
 
   Future<void> _save() async {
@@ -131,8 +207,8 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
             longitude: _matchedPoi?.point.longitude,
             poiId: _matchedPoi?.id,
             address: _matchedPoi?.address,
-            mustOrder: _splitItems(_mustController.text),
-            avoid: _splitItems(_avoidController.text),
+            mustOrder: _collectDishes(_mustDishes, _mustController.text),
+            avoid: _collectDishes(_avoidDishes, _avoidController.text),
             note: _noteController.text.trim(),
           ),
         );
@@ -155,6 +231,25 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
     final TasteTrailColors c = context.ttColors;
     final List<TasteCollection> collections =
         ref.watch(allCollectionsProvider).value ?? const <TasteCollection>[];
+    final List<String> savedCategories = ref.watch(quickCategoriesProvider);
+    ref.listen<List<String>>(
+      quickCategoriesProvider,
+      (List<String>? prev, List<String> next) {
+        if (!_categoryTouched &&
+            _matchedPoi == null &&
+            !next.contains(_category)) {
+          setState(() {
+            _category = next.isNotEmpty ? next.first : '';
+          });
+        }
+      },
+    );
+
+    final List<String> displayCategories = <String>[
+      ...savedCategories,
+      if (_category.isNotEmpty && !savedCategories.contains(_category))
+        _category,
+    ];
     final double sheetHeight = MediaQuery.sizeOf(context).height * 0.86;
 
     return SizedBox(
@@ -244,26 +339,71 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    '品类（自动带出，可点选修改）',
+                    '品类（可点选、删除或新增）',
                     style: TextStyle(fontSize: 11, color: c.textMuted),
                   ),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
-                    children: _quickCategories.map((String cat) {
-                      return TasteChip(
-                        label: cat,
-                        selected: _category == cat,
+                    children: <Widget>[
+                      ...displayCategories.map((String cat) {
+                        return TasteChip(
+                          label: cat,
+                          selected: _category == cat,
+                          tone: TasteChipTone.tinted,
+                          padding: const EdgeInsets.fromLTRB(10, 5, 6, 5),
+                          onTap: () => _selectCategory(cat),
+                          onDelete: () =>
+                              _deleteCategory(cat, savedCategories),
+                        );
+                      }),
+                      TasteChip(
+                        key: const Key('add_category_chip'),
+                        label: _addingCategory ? '收起' : '+ 新增品类',
+                        selected: _addingCategory,
                         tone: TasteChipTone.tinted,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
                           vertical: 5,
                         ),
-                        onTap: () => setState(() => _category = cat),
-                      );
-                    }).toList(growable: false),
+                        onTap: () {
+                          setState(() {
+                            _addingCategory = !_addingCategory;
+                          });
+                          if (_addingCategory) {
+                            _newCategoryFocusNode.requestFocus();
+                          }
+                        },
+                      ),
+                    ],
                   ),
+                  if (_addingCategory) ...<Widget>[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: TasteTextField(
+                            key: const Key('new_category_input'),
+                            controller: _newCategoryController,
+                            focusNode: _newCategoryFocusNode,
+                            hintText: '输入新品类名称，如：云贵菜',
+                            onSubmitted: (_) => _submitNewCategory(),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        TasteButton(
+                          key: const Key('confirm_add_category_button'),
+                          label: '添加',
+                          height: 36,
+                          borderRadius: 9,
+                          fontSize: 12,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          onTap: _submitNewCategory,
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   Text(
                     '状态四选一（含先存想去）',
@@ -336,26 +476,34 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: TasteTextField(
-                          controller: _mustController,
-                          label: '红榜必点菜',
-                          labelColor: c.brandPrimary,
-                          hintText: '如：大排拌面',
-                          fillColor: c.brandTint,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TasteTextField(
-                          controller: _avoidController,
-                          label: '黑榜避雷菜',
-                          hintText: '没有可留空',
-                        ),
-                      ),
-                    ],
+                  _DishListEditor(
+                    title: '红榜必点菜',
+                    hintText: '如：大排拌面（回车或点添加）',
+                    dishes: _mustDishes,
+                    controller: _mustController,
+                    isRed: true,
+                    inputKey: const Key('must_dish_input'),
+                    addButtonKey: const Key('add_must_dish_button'),
+                    onAdd: () => _addDishes(
+                      controller: _mustController,
+                      target: _mustDishes,
+                    ),
+                    onRemove: (String dish) => _removeDish(_mustDishes, dish),
+                  ),
+                  const SizedBox(height: 10),
+                  _DishListEditor(
+                    title: '黑榜避雷菜',
+                    hintText: '如：冰镇芥兰（没有可留空）',
+                    dishes: _avoidDishes,
+                    controller: _avoidController,
+                    isRed: false,
+                    inputKey: const Key('avoid_dish_input'),
+                    addButtonKey: const Key('add_avoid_dish_button'),
+                    onAdd: () => _addDishes(
+                      controller: _avoidController,
+                      target: _avoidDishes,
+                    ),
+                    onRemove: (String dish) => _removeDish(_avoidDishes, dish),
                   ),
                   const SizedBox(height: 10),
                   Row(
@@ -418,6 +566,148 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
                 ],
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DishListEditor extends StatelessWidget {
+  const _DishListEditor({
+    required this.title,
+    required this.hintText,
+    required this.dishes,
+    required this.controller,
+    required this.isRed,
+    required this.inputKey,
+    required this.addButtonKey,
+    required this.onAdd,
+    required this.onRemove,
+  });
+
+  final String title;
+  final String hintText;
+  final List<String> dishes;
+  final TextEditingController controller;
+  final bool isRed;
+  final Key inputKey;
+  final Key addButtonKey;
+  final VoidCallback onAdd;
+  final ValueChanged<String> onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final TasteTrailColors c = context.ttColors;
+    final Color cardBg = isRed ? c.brandTint : c.bgElevated;
+    final Color titleColor = isRed ? c.brandPrimary : c.textSecondary;
+    final Color badgeColor = isRed ? c.brandPrimary : c.textMuted;
+    final Color chipBorder =
+        isRed ? c.brandPrimary.withValues(alpha: 0.4) : c.borderSubtle;
+
+    return Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(11),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: <Widget>[
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: titleColor,
+                ),
+              ),
+              Text(
+                dishes.isEmpty ? '可加多条' : '已加 ${dishes.length} 条',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: badgeColor,
+                ),
+              ),
+            ],
+          ),
+          if (dishes.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: dishes.map((String dish) {
+                return Container(
+                  padding: const EdgeInsets.fromLTRB(9, 5, 6, 5),
+                  decoration: BoxDecoration(
+                    color: c.bgSurface,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: chipBorder),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        dish,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: isRed ? c.textPrimary : c.textSecondary,
+                          height: 1.15,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      GestureDetector(
+                        onTap: () => onRemove(dish),
+                        behavior: HitTestBehavior.opaque,
+                        child: Semantics(
+                          label: '删除$dish',
+                          button: true,
+                          child: Padding(
+                            padding: const EdgeInsets.all(2),
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 13,
+                              color: badgeColor,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(growable: false),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: TasteTextField(
+                  key: inputKey,
+                  controller: controller,
+                  hintText: hintText,
+                  fillColor: c.bgSurface,
+                  onSubmitted: (_) => onAdd(),
+                ),
+              ),
+              const SizedBox(width: 8),
+              TasteButton(
+                key: addButtonKey,
+                label: '+ 添加',
+                height: 36,
+                borderRadius: 9,
+                fontSize: 12,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                variant:
+                    isRed ? TasteButtonVariant.primary : TasteButtonVariant.subtle,
+                onTap: onAdd,
+              ),
+            ],
           ),
         ],
       ),

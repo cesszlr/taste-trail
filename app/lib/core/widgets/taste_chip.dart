@@ -20,6 +20,7 @@ class TasteChip extends StatelessWidget {
     this.selected = false,
     this.tone = TasteChipTone.tinted,
     this.onTap,
+    this.onDelete,
     this.padding = const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
     this.fontSize = 12,
   });
@@ -28,6 +29,7 @@ class TasteChip extends StatelessWidget {
   final bool selected;
   final TasteChipTone tone;
   final VoidCallback? onTap;
+  final VoidCallback? onDelete;
   final EdgeInsetsGeometry padding;
   final double fontSize;
 
@@ -79,15 +81,47 @@ class TasteChip extends StatelessWidget {
             ? null
             : Border.all(color: border, width: 1),
       ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: fontSize,
-          fontWeight: weight,
-          color: fg,
-          height: 1.15,
-        ),
-      ),
+      child: onDelete == null
+          ? Text(
+              label,
+              style: TextStyle(
+                fontSize: fontSize,
+                fontWeight: weight,
+                color: fg,
+                height: 1.15,
+              ),
+            )
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: fontSize,
+                    fontWeight: weight,
+                    color: fg,
+                    height: 1.15,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                GestureDetector(
+                  onTap: onDelete,
+                  behavior: HitTestBehavior.opaque,
+                  child: Semantics(
+                    label: '删除$label',
+                    button: true,
+                    child: Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 13,
+                        color: fg.withValues(alpha: 0.78),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
     );
 
     if (onTap == null) return content;

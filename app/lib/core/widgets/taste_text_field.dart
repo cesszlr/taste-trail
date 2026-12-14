@@ -6,6 +6,7 @@ class TasteTextField extends StatelessWidget {
   const TasteTextField({
     super.key,
     required this.controller,
+    this.focusNode,
     this.label,
     this.labelColor,
     this.hintText,
@@ -21,6 +22,7 @@ class TasteTextField extends StatelessWidget {
   });
 
   final TextEditingController controller;
+  final FocusNode? focusNode;
   final String? label;
   final Color? labelColor;
   final String? hintText;
@@ -52,6 +54,7 @@ class TasteTextField extends StatelessWidget {
         ],
         TextField(
           controller: controller,
+          focusNode: focusNode,
           keyboardType: keyboardType,
           maxLength: maxLength,
           onSubmitted: onSubmitted,
