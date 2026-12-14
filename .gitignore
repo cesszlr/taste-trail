@@ -1,0 +1,65 @@
+# Environment & secrets (used by justfile dotenv-load for AMap / LLM keys)
+.env
+.env.*
+!.env.example
+
+# macOS & OS artifacts
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+._*
+
+# IDEs & editors
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+*.swp
+*.swo
+*~
+
+# Logs & temporary files
+*.log
+*.tmp
+tmp/
+
+# Flutter / Dart (complements app/.gitignore; *.g.dart kept tracked for out-of-the-box builds)
+.dart_tool/
+.pub-cache/
+.pub/
+build/
+coverage/
+*.symbols
+*.map.json
+
+# iOS / Xcode / CocoaPods
+**/DerivedData/
+**/Pods/
+**/.symlinks/
+xcuserdata/
+*.ipa
+*.dSYM.zip
+*.dSYM
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+
+# Android / Gradle & signing
+**/.gradle/
+**/.cxx/
+**/captures/
+**/local.properties
+**/key.properties
+*.jks
+*.keystore
+*.apk
+*.aab
+
+# Future backend / Node / Python tooling
+node_modules/
+__pycache__/
+*.pyc
+.venv/

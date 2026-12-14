@@ -1,0 +1,14 @@
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/branding/app_icon.png"
+  remove_alpha_ios: true
+  background_color_ios: "#FAF5EE"
+  image_path_ios_dark_transparent: "assets/branding/app_icon_ios_dark_transparent.png"
+  image_path_ios_tinted_grayscale: "assets/branding/app_icon_foreground.png"
+  desaturate_tinted_to_grayscale_ios: true
+  adaptive_icon_background: "#FAF5EE"
+  adaptive_icon_foreground: "assets/branding/app_icon_foreground.png"
+  adaptive_icon_foreground_inset: 8
+  adaptive_icon_monochrome: "assets/branding/app_icon_monochrome.png"
+  min_sdk_android: 21
