@@ -58,7 +58,8 @@ class TasteTextField extends StatelessWidget {
           keyboardType: keyboardType,
           maxLength: maxLength,
           onSubmitted: onSubmitted,
-          style: style ??
+          style:
+              style ??
               TextStyle(
                 fontSize: 13,
                 color: c.textPrimary,

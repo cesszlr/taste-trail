@@ -24,9 +24,8 @@ Future<void> showQuickLogSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
     ),
-    builder: (BuildContext ctx) => QuickLogSheet(
-      initialCollectionId: initialCollectionId,
-    ),
+    builder: (BuildContext ctx) =>
+        QuickLogSheet(initialCollectionId: initialCollectionId),
   );
 }
 
@@ -195,7 +194,9 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
     if (name.isEmpty || _saving) return;
     setState(() => _saving = true);
 
-    await ref.read(shopRepositoryProvider).createShop(
+    await ref
+        .read(shopRepositoryProvider)
+        .createShop(
           NewShopInput(
             name: name,
             area: _matchedPoi?.businessArea ?? '',
@@ -232,18 +233,18 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
     final List<TasteCollection> collections =
         ref.watch(allCollectionsProvider).value ?? const <TasteCollection>[];
     final List<String> savedCategories = ref.watch(quickCategoriesProvider);
-    ref.listen<List<String>>(
-      quickCategoriesProvider,
-      (List<String>? prev, List<String> next) {
-        if (!_categoryTouched &&
-            _matchedPoi == null &&
-            !next.contains(_category)) {
-          setState(() {
-            _category = next.isNotEmpty ? next.first : '';
-          });
-        }
-      },
-    );
+    ref.listen<List<String>>(quickCategoriesProvider, (
+      List<String>? prev,
+      List<String> next,
+    ) {
+      if (!_categoryTouched &&
+          _matchedPoi == null &&
+          !next.contains(_category)) {
+        setState(() {
+          _category = next.isNotEmpty ? next.first : '';
+        });
+      }
+    });
 
     final List<String> displayCategories = <String>[
       ...savedCategories,
@@ -315,8 +316,8 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
                     _locating
                         ? '必填 · 正在匹配附近餐馆…'
                         : (_matchedPoi != null
-                            ? '必填 · 定位已匹配附近餐馆（3 秒可存）'
-                            : '必填 · 3 项极速录入（3 秒可存）'),
+                              ? '必填 · 定位已匹配附近餐馆（3 秒可存）'
+                              : '必填 · 3 项极速录入（3 秒可存）'),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -354,8 +355,7 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
                           tone: TasteChipTone.tinted,
                           padding: const EdgeInsets.fromLTRB(10, 5, 6, 5),
                           onTap: () => _selectCategory(cat),
-                          onDelete: () =>
-                              _deleteCategory(cat, savedCategories),
+                          onDelete: () => _deleteCategory(cat, savedCategories),
                         );
                       }),
                       TasteChip(
@@ -411,7 +411,9 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
                   ),
                   const SizedBox(height: 6),
                   Row(
-                    children: List<Widget>.generate(_statusOrder.length, (int i) {
+                    children: List<Widget>.generate(_statusOrder.length, (
+                      int i,
+                    ) {
                       final ShopStatus st = _statusOrder[i];
                       final bool active = _status == st;
                       return Expanded(
@@ -431,7 +433,9 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: active ? Colors.white : c.textSecondary,
+                                  color: active
+                                      ? Colors.white
+                                      : c.textSecondary,
                                 ),
                               ),
                             ),
@@ -450,18 +454,21 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
-                      children: collections.map((TasteCollection col) {
-                        return TasteChip(
-                          label: col.name,
-                          selected: _collectionId == col.id,
-                          tone: TasteChipTone.tinted,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          onTap: () => setState(() => _collectionId = col.id),
-                        );
-                      }).toList(growable: false),
+                      children: collections
+                          .map((TasteCollection col) {
+                            return TasteChip(
+                              label: col.name,
+                              selected: _collectionId == col.id,
+                              tone: TasteChipTone.tinted,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              onTap: () =>
+                                  setState(() => _collectionId = col.id),
+                            );
+                          })
+                          .toList(growable: false),
                     ),
                   ],
                   const SizedBox(height: 15),
@@ -602,8 +609,9 @@ class _DishListEditor extends StatelessWidget {
     final Color cardBg = isRed ? c.brandTint : c.bgElevated;
     final Color titleColor = isRed ? c.brandPrimary : c.textSecondary;
     final Color badgeColor = isRed ? c.brandPrimary : c.textMuted;
-    final Color chipBorder =
-        isRed ? c.brandPrimary.withValues(alpha: 0.4) : c.borderSubtle;
+    final Color chipBorder = isRed
+        ? c.brandPrimary.withValues(alpha: 0.4)
+        : c.borderSubtle;
 
     return Container(
       padding: const EdgeInsets.all(11),
@@ -640,47 +648,49 @@ class _DishListEditor extends StatelessWidget {
             Wrap(
               spacing: 6,
               runSpacing: 6,
-              children: dishes.map((String dish) {
-                return Container(
-                  padding: const EdgeInsets.fromLTRB(9, 5, 6, 5),
-                  decoration: BoxDecoration(
-                    color: c.bgSurface,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: chipBorder),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Text(
-                        dish,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: isRed ? c.textPrimary : c.textSecondary,
-                          height: 1.15,
-                        ),
+              children: dishes
+                  .map((String dish) {
+                    return Container(
+                      padding: const EdgeInsets.fromLTRB(9, 5, 6, 5),
+                      decoration: BoxDecoration(
+                        color: c.bgSurface,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: chipBorder),
                       ),
-                      const SizedBox(width: 4),
-                      GestureDetector(
-                        onTap: () => onRemove(dish),
-                        behavior: HitTestBehavior.opaque,
-                        child: Semantics(
-                          label: '删除$dish',
-                          button: true,
-                          child: Padding(
-                            padding: const EdgeInsets.all(2),
-                            child: Icon(
-                              Icons.close_rounded,
-                              size: 13,
-                              color: badgeColor,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Text(
+                            dish,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: isRed ? c.textPrimary : c.textSecondary,
+                              height: 1.15,
                             ),
                           ),
-                        ),
+                          const SizedBox(width: 4),
+                          GestureDetector(
+                            onTap: () => onRemove(dish),
+                            behavior: HitTestBehavior.opaque,
+                            child: Semantics(
+                              label: '删除$dish',
+                              button: true,
+                              child: Padding(
+                                padding: const EdgeInsets.all(2),
+                                child: Icon(
+                                  Icons.close_rounded,
+                                  size: 13,
+                                  color: badgeColor,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                );
-              }).toList(growable: false),
+                    );
+                  })
+                  .toList(growable: false),
             ),
           ],
           const SizedBox(height: 8),
@@ -703,8 +713,9 @@ class _DishListEditor extends StatelessWidget {
                 borderRadius: 9,
                 fontSize: 12,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                variant:
-                    isRed ? TasteButtonVariant.primary : TasteButtonVariant.subtle,
+                variant: isRed
+                    ? TasteButtonVariant.primary
+                    : TasteButtonVariant.subtle,
                 onTap: onAdd,
               ),
             ],

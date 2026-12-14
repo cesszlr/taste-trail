@@ -37,39 +37,41 @@ class TasteChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final TasteTrailColors c = context.ttColors;
 
-    final (Color bg, Color fg, Color border, FontWeight weight) = switch (tone) {
-      TasteChipTone.solidPrimary => selected
-          ? (
-              c.brandPrimary,
-              c.isDark ? c.bgCanvas : Colors.white,
-              Colors.transparent,
-              FontWeight.w700,
-            )
-          : (
-              c.bgElevated,
-              c.textSecondary,
-              Colors.transparent,
-              FontWeight.w500,
-            ),
-      TasteChipTone.tinted => selected
-          ? (
-              c.brandTint,
-              c.brandPrimary,
-              c.brandPrimary,
-              FontWeight.w600,
-            )
-          : (
-              c.bgElevated,
-              c.textSecondary,
-              Colors.transparent,
-              FontWeight.w500,
-            ),
+    final (
+      Color bg,
+      Color fg,
+      Color border,
+      FontWeight weight,
+    ) = switch (tone) {
+      TasteChipTone.solidPrimary =>
+        selected
+            ? (
+                c.brandPrimary,
+                c.isDark ? c.bgCanvas : Colors.white,
+                Colors.transparent,
+                FontWeight.w700,
+              )
+            : (
+                c.bgElevated,
+                c.textSecondary,
+                Colors.transparent,
+                FontWeight.w500,
+              ),
+      TasteChipTone.tinted =>
+        selected
+            ? (c.brandTint, c.brandPrimary, c.brandPrimary, FontWeight.w600)
+            : (
+                c.bgElevated,
+                c.textSecondary,
+                Colors.transparent,
+                FontWeight.w500,
+              ),
       TasteChipTone.softTint => (
-          c.brandTint,
-          c.brandPrimary,
-          Colors.transparent,
-          FontWeight.w600,
-        ),
+        c.brandTint,
+        c.brandPrimary,
+        Colors.transparent,
+        FontWeight.w600,
+      ),
     };
 
     final Widget content = Container(
