@@ -407,11 +407,20 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                               color: Colors.black.withValues(alpha: 0.55),
                               borderRadius: BorderRadius.circular(999),
                             ),
-                            child: Text(
-                              '${(_photoIndex % photos.length) + 1} / ${photos.length}',
-                              style: TasteTrailTypography.mono(
-                                color: Colors.white,
-                                fontSize: 12,
+                            child: AnimatedSwitcher(
+                              duration: TasteTrailMotion.resolve(
+                                context,
+                                const Duration(milliseconds: 140),
+                              ),
+                              switchInCurve: TasteTrailMotion.easeOut,
+                              switchOutCurve: TasteTrailMotion.easeOut,
+                              child: Text(
+                                '${(_photoIndex % photos.length) + 1} / ${photos.length}',
+                                key: ValueKey<int>(_photoIndex % photos.length),
+                                style: TasteTrailTypography.mono(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                ),
                               ),
                             ),
                           ),
@@ -687,50 +696,63 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                                 ),
                               )
                             else
-                              ...agg.logs
-                                  .take(visibleLogCount)
-                                  .map(
-                                    (CheckinLog log) => Padding(
-                                      padding: const EdgeInsets.only(
-                                        bottom: TasteTrailSpacing.sm,
-                                      ),
-                                      child: Container(
-                                        width: double.infinity,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: TasteTrailSpacing.md,
-                                          vertical: TasteTrailSpacing.sm,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: c.bgElevated,
-                                          borderRadius: BorderRadius.circular(
-                                            TasteTrailSpacing.radiusSm,
+                              AnimatedSize(
+                                duration: TasteTrailMotion.resolve(
+                                  context,
+                                  TasteTrailMotion.normal,
+                                ),
+                                curve: TasteTrailMotion.easeOut,
+                                alignment: Alignment.topCenter,
+                                child: Column(
+                                  children: agg.logs
+                                      .take(visibleLogCount)
+                                      .map(
+                                        (CheckinLog log) => Padding(
+                                          padding: const EdgeInsets.only(
+                                            bottom: TasteTrailSpacing.sm,
+                                          ),
+                                          child: Container(
+                                            width: double.infinity,
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: TasteTrailSpacing.md,
+                                              vertical: TasteTrailSpacing.sm,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: c.bgElevated,
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                TasteTrailSpacing.radiusSm,
+                                              ),
+                                            ),
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: <Widget>[
+                                                Text(
+                                                  '${log.visitedAt.month}月${log.visitedAt.day}日 · ${log.author}',
+                                                  style:
+                                                      TasteTrailTypography.mono(
+                                                    color: c.brandTextOnTint,
+                                                    fontSize: 12,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  log.note,
+                                                  style: TextStyle(
+                                                    fontSize: 13,
+                                                    color: c.textSecondary,
+                                                    height: 1.45,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
                                           ),
                                         ),
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: <Widget>[
-                                            Text(
-                                              '${log.visitedAt.month}月${log.visitedAt.day}日 · ${log.author}',
-                                              style: TasteTrailTypography.mono(
-                                                color: c.brandTextOnTint,
-                                                fontSize: 12,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              log.note,
-                                              style: TextStyle(
-                                                fontSize: 13,
-                                                color: c.textSecondary,
-                                                height: 1.45,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
+                                      )
+                                      .toList(growable: false),
+                                ),
+                              ),
                           ],
                         ),
                       ),

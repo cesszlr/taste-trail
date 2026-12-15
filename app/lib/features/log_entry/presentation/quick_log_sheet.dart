@@ -80,6 +80,7 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet>
   final List<String> _mustDishes = <String>[];
   final List<String> _avoidDishes = <String>[];
   final List<String> _photoUris = <String>[];
+  final Set<String> _autoPoiPhotoUris = <String>{};
 
   ShopAggregate? _editingShop;
   late String _category;
@@ -105,10 +106,12 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet>
   String? _poiNotice;
   Timer? _poiDebounceTimer;
   int _poiSearchSeq = 0;
+  int _poiPhotoFetchSeq = 0;
 
   bool _locating = false;
   bool _waitingSettingsReturn = false;
   bool _searchingPoi = false;
+  bool _loadingPoiPhotos = false;
   bool _showPoiSuggestions = false;
   bool _saving = false;
 
@@ -165,6 +168,9 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet>
     _photoUris
       ..clear()
       ..addAll(agg.photos.map((ShopPhoto p) => p.uri));
+    _autoPoiPhotoUris.clear();
+    _poiPhotoFetchSeq++;
+    _loadingPoiPhotos = false;
     _selectedCollectionIds = agg.collections.isNotEmpty
         ? agg.collections.map((TasteCollection c) => c.id).toSet()
         : <String>{'col-private'};
@@ -290,6 +296,15 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet>
     _latitude = null;
     _longitude = null;
     _address = null;
+    _poiPhotoFetchSeq++;
+    _loadingPoiPhotos = false;
+    _removeAutoPoiPhotos();
+  }
+
+  void _removeAutoPoiPhotos() {
+    if (_autoPoiPhotoUris.isEmpty) return;
+    _photoUris.removeWhere(_autoPoiPhotoUris.contains);
+    _autoPoiPhotoUris.clear();
   }
 
   void _clearShopName() {
@@ -429,6 +444,53 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet>
     _longitude = poi.point.longitude;
     _poiId = poi.id.isNotEmpty ? poi.id : null;
     _address = poi.address.isNotEmpty ? poi.address : null;
+    _schedulePoiPhotoImport(poi);
+  }
+
+  void _schedulePoiPhotoImport(NearbyPoi poi) {
+    final int seq = ++_poiPhotoFetchSeq;
+    _removeAutoPoiPhotos();
+
+    final int remaining = _maxPhotos - _photoUris.length;
+    if (poi.photoUrls.isEmpty || remaining <= 0) {
+      _loadingPoiPhotos = false;
+      return;
+    }
+
+    _loadingPoiPhotos = true;
+    unawaited(
+      _downloadAndApplyPoiPhotos(
+        poi.photoUrls,
+        maxCount: remaining,
+        seq: seq,
+      ),
+    );
+  }
+
+  Future<void> _downloadAndApplyPoiPhotos(
+    List<String> photoUrls, {
+    required int maxCount,
+    required int seq,
+  }) async {
+    List<String> downloaded = const <String>[];
+    try {
+      downloaded = await ref
+          .read(photoStorageServiceProvider)
+          .downloadRemotePhotos(photoUrls, maxCount: maxCount);
+    } on Object {
+      downloaded = const <String>[];
+    }
+    if (!mounted || seq != _poiPhotoFetchSeq) return;
+    setState(() {
+      _loadingPoiPhotos = false;
+      for (final String path in downloaded) {
+        if (_photoUris.length >= _maxPhotos) break;
+        if (path.isNotEmpty && !_photoUris.contains(path)) {
+          _photoUris.add(path);
+          _autoPoiPhotoUris.add(path);
+        }
+      }
+    });
   }
 
   String _formatDistance(double? meters) {
@@ -590,7 +652,8 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet>
 
   void _removePhoto(int index) {
     setState(() {
-      _photoUris.removeAt(index);
+      final String removed = _photoUris.removeAt(index);
+      _autoPoiPhotoUris.remove(removed);
     });
   }
 
@@ -1402,7 +1465,13 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet>
                             mainAxisSize: MainAxisSize.min,
                             children: <Widget>[
                               Text(
-                                _showOptionalFields ? '收起' : '全部标签、红黑榜、人均与照片',
+                                _showOptionalFields
+                                    ? '收起'
+                                    : (_loadingPoiPhotos
+                                          ? '正在拉取店铺图…'
+                                          : (_photoUris.isNotEmpty
+                                                ? '已附 ${_photoUris.length} 张图 · 展开查看'
+                                                : '全部标签、红黑榜、人均与照片')),
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: c.textMuted,
@@ -1603,13 +1672,37 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet>
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: <Widget>[
-                              Text(
-                                '照片  ${_photoUris.length}/$_maxPhotos',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: c.textSecondary,
-                                ),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  Text(
+                                    '照片  ${_photoUris.length}/$_maxPhotos',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: c.textSecondary,
+                                    ),
+                                  ),
+                                  if (_loadingPoiPhotos) ...<Widget>[
+                                    const SizedBox(width: TasteTrailSpacing.sm),
+                                    SizedBox(
+                                      width: 12,
+                                      height: 12,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 1.8,
+                                        color: c.brandPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '拉取中',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: c.textMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
                               Row(
                                 children: <Widget>[

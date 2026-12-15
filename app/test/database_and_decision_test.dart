@@ -290,4 +290,69 @@ void main() {
       expect(shift, lessThan(800));
     });
   });
+
+  group('Release cold-start (no demo data)', () {
+    late AppDatabase db;
+    late DriftShopRepository repo;
+    final DateTime anchor = DateTime(2026, 12, 15, 12);
+
+    setUp(() {
+      db = AppDatabase(NativeDatabase.memory());
+      repo = DriftShopRepository(db);
+    });
+
+    tearDown(() async {
+      await db.close();
+    });
+
+    test('ensureDefaultCollection creates only col-private without demo shops',
+        () async {
+      await db.ensureDefaultCollection(now: anchor);
+      // Calling again should be idempotent.
+      await db.ensureDefaultCollection(now: anchor);
+
+      final List<TasteCollection> cols = await repo.watchCollections().first;
+      final List<ShopAggregate> shops = await repo.watchAllShops().first;
+      expect(cols.length, 1);
+      expect(cols.first.id, 'col-private');
+      expect(cols.first.name, '我的私藏');
+      expect(cols.first.isWiki, isFalse);
+      expect(shops, isEmpty);
+    });
+
+    test('can create first shop cleanly after ensureDefaultCollection',
+        () async {
+      await db.ensureDefaultCollection(now: anchor);
+      final String id = await repo.createShop(
+        const NewShopInput(
+          name: '家门口小面馆',
+          area: '静安区',
+          category: '面馆',
+          price: 28,
+          status: ShopStatus.mustRevisit,
+          collectionIds: <String>[],
+        ),
+        now: anchor,
+      );
+
+      final ShopAggregate? created = await repo.watchShopById(id).first;
+      expect(created, isNotNull);
+      expect(created!.shop.name, '家门口小面馆');
+      expect(
+        created.collections.map((TasteCollection c) => c.id),
+        <String>['col-private'],
+      );
+    });
+
+    test('ensureDefaultCollection followed by seedIfEmpty does not conflict',
+        () async {
+      await db.ensureDefaultCollection(now: anchor);
+      await db.seedIfEmpty(now: anchor);
+
+      final List<TasteCollection> cols = await repo.watchCollections().first;
+      final List<ShopAggregate> shops = await repo.watchAllShops().first;
+      expect(cols.length, 3);
+      expect(shops.length, 6);
+    });
+  });
 }

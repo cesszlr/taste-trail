@@ -10,9 +10,21 @@ Future<T?> showTasteDialog<T>({
   required Widget Function(BuildContext dialogContext) contentBuilder,
   required List<Widget> Function(BuildContext dialogContext) actionsBuilder,
 }) {
-  return showDialog<T>(
+  final TasteTrailColors outerColors = context.ttColors;
+  return showGeneralDialog<T>(
     context: context,
-    builder: (BuildContext dialogCtx) {
+    barrierDismissible: true,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: outerColors.scrim,
+    transitionDuration: TasteTrailMotion.resolve(
+      context,
+      TasteTrailMotion.fast,
+    ),
+    pageBuilder: (
+      BuildContext dialogCtx,
+      Animation<double> animation,
+      Animation<double> secondaryAnimation,
+    ) {
       final TasteTrailColors c = dialogCtx.ttColors;
       return Dialog(
         backgroundColor: c.bgSurface,
@@ -44,6 +56,24 @@ Future<T?> showTasteDialog<T>({
               ),
             ],
           ),
+        ),
+      );
+    },
+    transitionBuilder: (
+      BuildContext ctx,
+      Animation<double> animation,
+      Animation<double> secondaryAnimation,
+      Widget child,
+    ) {
+      final CurvedAnimation curved = CurvedAnimation(
+        parent: animation,
+        curve: TasteTrailMotion.easeOut,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.95, end: 1.0).animate(curved),
+          child: child,
         ),
       );
     },

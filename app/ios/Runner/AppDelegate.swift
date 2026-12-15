@@ -12,5 +12,9 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "AmapMapPlatformViewPlugin") {
+      let factory = AmapMapViewFactory(messenger: registrar.messenger())
+      registrar.register(factory, withId: "com.tastetrail.app/amap_map")
+    }
   }
 }

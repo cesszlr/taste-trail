@@ -6,10 +6,10 @@ part 'quick_categories_provider.g.dart';
 const String quickCategoriesPrefKey = 'taste_trail_quick_categories';
 
 const List<String> defaultQuickCategories = <String>[
-  '本帮面馆',
-  '粤菜砂锅',
-  '潮汕火锅',
-  '日式烧鸟',
+  '中餐',
+  '火锅',
+  '粉面快餐',
+  '烧烤',
   '咖啡甜品',
 ];
 

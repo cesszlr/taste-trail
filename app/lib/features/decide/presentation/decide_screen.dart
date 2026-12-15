@@ -367,16 +367,47 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
                                   fontSize: 16,
                                 ),
                               ),
-                              if (_blindBoxLocked)
-                                const TasteChip(
-                                  label: '盲盒已锁定',
-                                  tone: TasteChipTone.softTint,
-                                  fontSize: 12,
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
-                                  ),
+                              AnimatedSwitcher(
+                                duration: TasteTrailMotion.resolve(
+                                  context,
+                                  TasteTrailMotion.normal,
                                 ),
+                                switchInCurve: TasteTrailMotion.easeOut,
+                                switchOutCurve: TasteTrailMotion.easeOut,
+                                transitionBuilder: (
+                                  Widget child,
+                                  Animation<double> animation,
+                                ) {
+                                  return FadeTransition(
+                                    opacity: animation,
+                                    child: ScaleTransition(
+                                      scale: Tween<double>(
+                                        begin: 0.90,
+                                        end: 1.0,
+                                      ).animate(animation),
+                                      child: child,
+                                    ),
+                                  );
+                                },
+                                child: _blindBoxLocked
+                                    ? const TasteChip(
+                                        key: ValueKey<String>(
+                                          'blind_box_locked',
+                                        ),
+                                        label: '盲盒已锁定',
+                                        tone: TasteChipTone.softTint,
+                                        fontSize: 12,
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
+                                        ),
+                                      )
+                                    : const SizedBox.shrink(
+                                        key: ValueKey<String>(
+                                          'blind_box_unlocked',
+                                        ),
+                                      ),
+                              ),
                             ],
                           ),
                         ),
@@ -476,65 +507,109 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
                       ),
                     ],
                     const SizedBox(height: TasteTrailSpacing.md),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        TasteShopThumbnail(
-                          uri: selected.aggregate.coverPhotoUri,
-                          fallbackName: selected.aggregate.shop.name,
-                          category: selected.aggregate.shop.category,
-                          size: 80,
-                          borderRadius: TasteTrailSpacing.radiusMd,
-                        ),
-                        const SizedBox(width: TasteTrailSpacing.md),
-                        Expanded(
-                          child: Column(
+                    AnimatedSwitcher(
+                      duration: TasteTrailMotion.resolve(
+                        context,
+                        _isDrawing
+                            ? const Duration(milliseconds: 60)
+                            : const Duration(milliseconds: 180),
+                      ),
+                      switchInCurve: TasteTrailMotion.easeOut,
+                      switchOutCurve: TasteTrailMotion.easeOut,
+                      transitionBuilder: (
+                        Widget child,
+                        Animation<double> animation,
+                      ) {
+                        if (_isDrawing) {
+                          return FadeTransition(
+                            opacity: animation,
+                            child: child,
+                          );
+                        }
+                        return FadeTransition(
+                          opacity: animation,
+                          child: SlideTransition(
+                            position: Tween<Offset>(
+                              begin: const Offset(0, 0.03),
+                              end: Offset.zero,
+                            ).animate(animation),
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: Column(
+                        key: ValueKey<String>(selected.aggregate.shop.id),
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
-                              Text(
-                                selected.aggregate.shop.name,
-                                style: TasteTrailTypography.serif(
-                                  color: c.textPrimary,
-                                  fontSize: 17,
+                              TasteShopThumbnail(
+                                uri: selected.aggregate.coverPhotoUri,
+                                fallbackName: selected.aggregate.shop.name,
+                                category: selected.aggregate.shop.category,
+                                size: 80,
+                                borderRadius: TasteTrailSpacing.radiusMd,
+                              ),
+                              const SizedBox(width: TasteTrailSpacing.md),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    Text(
+                                      selected.aggregate.shop.name,
+                                      style: TasteTrailTypography.serif(
+                                        color: c.textPrimary,
+                                        fontSize: 17,
+                                      ),
+                                    ),
+                                    const SizedBox(
+                                      height: TasteTrailSpacing.xs,
+                                    ),
+                                    Text(
+                                      <String>[
+                                        if (selected
+                                            .aggregate.shop.area.isNotEmpty)
+                                          selected.aggregate.shop.area,
+                                        if (selected.aggregate.shop.price !=
+                                            null)
+                                          '¥${selected.aggregate.shop.price}/人',
+                                        '${selected.aggregate.daysSinceAnchor()}天未去',
+                                      ].join(' · '),
+                                      style: TasteTrailTypography.mono(
+                                        color: c.brandTextOnTint,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                    if (selected
+                                        .aggregate.shop.note.isNotEmpty) ...<Widget>[
+                                      const SizedBox(
+                                        height: TasteTrailSpacing.xs,
+                                      ),
+                                      Text(
+                                        '“${selected.aggregate.shop.note}”',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          color: c.textSecondary,
+                                          height: 1.4,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
                                 ),
                               ),
-                              const SizedBox(height: TasteTrailSpacing.xs),
-                              Text(
-                                <String>[
-                                  if (selected.aggregate.shop.area.isNotEmpty)
-                                    selected.aggregate.shop.area,
-                                  if (selected.aggregate.shop.price != null)
-                                    '¥${selected.aggregate.shop.price}/人',
-                                  '${selected.aggregate.daysSinceAnchor()}天未去',
-                                ].join(' · '),
-                                style: TasteTrailTypography.mono(
-                                  color: c.brandTextOnTint,
-                                  fontSize: 12,
-                                ),
-                              ),
-                              if (selected.aggregate.shop.note.isNotEmpty) ...<Widget>[
-                                const SizedBox(height: TasteTrailSpacing.xs),
-                                Text(
-                                  '“${selected.aggregate.shop.note}”',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: c.textSecondary,
-                                    height: 1.4,
-                                  ),
-                                ),
-                              ],
                             ],
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: TasteTrailSpacing.md),
-                    DishBoardPair(
-                      mustOrder: selected.aggregate.shop.mustOrder,
-                      avoid: selected.aggregate.shop.avoid,
-                      maxItems: 2,
+                          const SizedBox(height: TasteTrailSpacing.md),
+                          DishBoardPair(
+                            mustOrder: selected.aggregate.shop.mustOrder,
+                            avoid: selected.aggregate.shop.avoid,
+                            maxItems: 2,
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: TasteTrailSpacing.md),
                     Row(
@@ -725,22 +800,33 @@ class _ScopePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final TasteTrailColors c = context.ttColors;
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: active ? c.brandTint : Colors.transparent,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: active ? c.brandPrimary : c.borderSubtle),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: active ? c.brandTextOnTint : c.textMuted,
+    final Duration duration = TasteTrailMotion.resolve(
+      context,
+      TasteTrailMotion.fast,
+    );
+    return TastePressScale(
+      pressedScale: 0.96,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: AnimatedContainer(
+          duration: duration,
+          curve: TasteTrailMotion.easeOut,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: active ? c.brandTint : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: active ? c.brandPrimary : c.borderSubtle),
+          ),
+          child: AnimatedDefaultTextStyle(
+            duration: duration,
+            curve: TasteTrailMotion.easeOut,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: active ? c.brandTextOnTint : c.textMuted,
+            ),
+            child: Text(label),
           ),
         ),
       ),

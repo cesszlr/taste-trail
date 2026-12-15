@@ -164,6 +164,24 @@ class TasteTrailSpacing {
   static const double radiusSheet = 24;
 }
 
+/// Restrained motion tokens for TasteTrail's calm, tactile feel.
+class TasteTrailMotion {
+  TasteTrailMotion._();
+
+  static const Duration press = Duration(milliseconds: 100);
+  static const Duration fast = Duration(milliseconds: 160);
+  static const Duration normal = Duration(milliseconds: 220);
+  static const Duration smooth = Duration(milliseconds: 260);
+
+  static const Curve easeOut = Curves.easeOutCubic;
+  static const Curve easeInOut = Curves.easeInOutCubic;
+
+  /// Returns `Duration.zero` when the platform enables Reduce Motion.
+  static Duration resolve(BuildContext context, Duration duration) {
+    return MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
+  }
+}
+
 class TasteTrailTypography {
   TasteTrailTypography._();
 

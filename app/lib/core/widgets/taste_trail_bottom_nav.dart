@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/taste_trail_theme.dart';
+import 'taste_press_scale.dart';
 
 class TasteTrailBottomNav extends StatelessWidget {
   const TasteTrailBottomNav({
@@ -53,30 +54,33 @@ class TasteTrailBottomNav extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(
                     horizontal: TasteTrailSpacing.xs,
                   ),
-                  child: GestureDetector(
-                    onTap: onOpenQuickLog,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: c.brandCta,
-                        borderRadius: BorderRadius.circular(999),
-                        boxShadow: <BoxShadow>[
-                          BoxShadow(
-                            color: c.brandCta.withValues(alpha: 0.28),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
+                  child: TastePressScale(
+                    pressedScale: 0.95,
+                    child: GestureDetector(
+                      onTap: onOpenQuickLog,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.brandCta,
+                          borderRadius: BorderRadius.circular(999),
+                          boxShadow: <BoxShadow>[
+                            BoxShadow(
+                              color: c.brandCta.withValues(alpha: 0.28),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: const Text(
+                          '+ 记一家',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
                           ),
-                        ],
-                      ),
-                      child: const Text(
-                        '+ 记一家',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -119,6 +123,10 @@ class _NavTabButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final TasteTrailColors c = context.ttColors;
     final Color color = active ? c.brandPrimary : c.textMuted;
+    final Duration duration = TasteTrailMotion.resolve(
+      context,
+      TasteTrailMotion.fast,
+    );
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -127,19 +135,26 @@ class _NavTabButton extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            Icon(
-              active ? activeIcon : icon,
-              size: 20,
-              color: color,
+            AnimatedScale(
+              scale: active ? 1.06 : 1.0,
+              duration: duration,
+              curve: TasteTrailMotion.easeOut,
+              child: Icon(
+                active ? activeIcon : icon,
+                size: 20,
+                color: color,
+              ),
             ),
             const SizedBox(height: 2),
-            Text(
-              label,
+            AnimatedDefaultTextStyle(
+              duration: duration,
+              curve: TasteTrailMotion.easeOut,
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                 color: color,
               ),
+              child: Text(label),
             ),
           ],
         ),

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/taste_trail_theme.dart';
+import 'taste_press_scale.dart';
 
 enum TasteChipTone {
   /// Selected state uses solid `brandPrimary` (e.g. collection bar).
@@ -74,63 +75,66 @@ class TasteChip extends StatelessWidget {
       ),
     };
 
-    final Widget content = Container(
+    final Duration duration = TasteTrailMotion.resolve(
+      context,
+      TasteTrailMotion.fast,
+    );
+    final TextStyle labelStyle = TextStyle(
+      fontSize: fontSize,
+      fontWeight: weight,
+      color: fg,
+      height: 1.15,
+    );
+
+    final Widget content = AnimatedContainer(
+      duration: duration,
+      curve: TasteTrailMotion.easeOut,
       padding: padding,
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(999),
-        border: border == Colors.transparent
-            ? null
-            : Border.all(color: border, width: 1),
+        border: Border.all(color: border, width: 1),
       ),
-      child: onDelete == null
-          ? Text(
-              label,
-              style: TextStyle(
-                fontSize: fontSize,
-                fontWeight: weight,
-                color: fg,
-                height: 1.15,
-              ),
-            )
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: fontSize,
-                    fontWeight: weight,
-                    color: fg,
-                    height: 1.15,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                GestureDetector(
-                  onTap: onDelete,
-                  behavior: HitTestBehavior.opaque,
-                  child: Semantics(
-                    label: '删除$label',
-                    button: true,
-                    child: Padding(
-                      padding: const EdgeInsets.all(6),
-                      child: Icon(
-                        Icons.close_rounded,
-                        size: 14,
-                        color: fg.withValues(alpha: 0.82),
+      child: AnimatedDefaultTextStyle(
+        duration: duration,
+        curve: TasteTrailMotion.easeOut,
+        style: labelStyle,
+        child: onDelete == null
+            ? Text(label)
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(label),
+                  const SizedBox(width: 4),
+                  GestureDetector(
+                    onTap: onDelete,
+                    behavior: HitTestBehavior.opaque,
+                    child: Semantics(
+                      label: '删除$label',
+                      button: true,
+                      child: Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 14,
+                          color: fg.withValues(alpha: 0.82),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
+      ),
     );
 
     if (onTap == null) return content;
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: content,
+    return TastePressScale(
+      pressedScale: 0.96,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: content,
+      ),
     );
   }
 }

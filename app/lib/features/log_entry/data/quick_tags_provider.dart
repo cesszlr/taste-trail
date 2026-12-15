@@ -9,11 +9,8 @@ const List<String> defaultQuickTags = <String>[
   '热乎',
   '不辣',
   '一人食',
-  '适合约会',
-  '聚餐适合',
+  '适合聚餐',
   '性价比高',
-  '深夜食堂',
-  '需排队',
 ];
 
 @Riverpod(keepAlive: true)

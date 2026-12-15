@@ -8,6 +8,8 @@ import '../features/library/presentation/library_screen.dart';
 import '../features/log_entry/presentation/quick_log_sheet.dart';
 import '../features/mine/presentation/mine_screen.dart';
 import '../features/shop_detail/presentation/shop_detail_screen.dart';
+import '../features/shop_map/domain/shop_map_filter.dart';
+import '../features/shop_map/presentation/shop_map_screen.dart';
 
 part 'router.g.dart';
 
@@ -59,6 +61,16 @@ GoRouter appRouter(Ref ref) {
         builder: (BuildContext context, GoRouterState state) {
           final String shopId = state.pathParameters['id'] ?? '';
           return ShopDetailScreen(shopId: shopId);
+        },
+      ),
+      GoRoute(
+        path: '/map',
+        builder: (BuildContext context, GoRouterState state) {
+          final Object? extra = state.extra;
+          final ShopMapInitialArgs args = extra is ShopMapInitialArgs
+              ? extra
+              : const ShopMapInitialArgs();
+          return ShopMapScreen(initialArgs: args);
         },
       ),
     ],

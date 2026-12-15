@@ -26,6 +26,10 @@ class DishBoardPair extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final TasteTrailColors c = context.ttColors;
+    final Duration duration = TasteTrailMotion.resolve(
+      context,
+      TasteTrailMotion.fast,
+    );
     final Iterable<String> visibleMust =
         maxItems != null ? mustOrder.take(maxItems!) : mustOrder;
     final Iterable<String> visibleAvoid =
@@ -112,10 +116,33 @@ class DishBoardPair extends StatelessWidget {
                         ),
                       ),
                     ),
-                  if (inlineAddChild != null) ...<Widget>[
-                    const SizedBox(height: TasteTrailSpacing.sm),
-                    inlineAddChild!,
-                  ],
+                  AnimatedSwitcher(
+                    duration: duration,
+                    switchInCurve: TasteTrailMotion.easeOut,
+                    switchOutCurve: TasteTrailMotion.easeOut,
+                    transitionBuilder:
+                        (Widget child, Animation<double> animation) {
+                      return FadeTransition(
+                        opacity: animation,
+                        child: SizeTransition(
+                          sizeFactor: animation,
+                          alignment: Alignment.topCenter,
+                          child: child,
+                        ),
+                      );
+                    },
+                    child: inlineAddChild == null
+                        ? const SizedBox.shrink(
+                            key: ValueKey<String>('must_empty'),
+                          )
+                        : Padding(
+                            key: const ValueKey<String>('must_inline'),
+                            padding: const EdgeInsets.only(
+                              top: TasteTrailSpacing.sm,
+                            ),
+                            child: inlineAddChild!,
+                          ),
+                  ),
                 ],
               ),
             ),
@@ -196,10 +223,31 @@ class DishBoardPair extends StatelessWidget {
                         ),
                       ),
                     ),
-                  if (inlineAvoidAddChild != null) ...<Widget>[
-                    const SizedBox(height: 6),
-                    inlineAvoidAddChild!,
-                  ],
+                  AnimatedSwitcher(
+                    duration: duration,
+                    switchInCurve: TasteTrailMotion.easeOut,
+                    switchOutCurve: TasteTrailMotion.easeOut,
+                    transitionBuilder:
+                        (Widget child, Animation<double> animation) {
+                      return FadeTransition(
+                        opacity: animation,
+                        child: SizeTransition(
+                          sizeFactor: animation,
+                          alignment: Alignment.topCenter,
+                          child: child,
+                        ),
+                      );
+                    },
+                    child: inlineAvoidAddChild == null
+                        ? const SizedBox.shrink(
+                            key: ValueKey<String>('avoid_empty'),
+                          )
+                        : Padding(
+                            key: const ValueKey<String>('avoid_inline'),
+                            padding: const EdgeInsets.only(top: 6),
+                            child: inlineAvoidAddChild!,
+                          ),
+                  ),
                 ],
               ),
             ),

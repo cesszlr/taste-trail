@@ -2,11 +2,13 @@ set dotenv-load := true
 set working-directory := 'app'
 
 amap_web_key := env('AMAP_WEB_KEY', '')
+amap_android_key := env('AMAP_ANDROID_KEY', '')
+amap_ios_key := env('AMAP_IOS_KEY', '')
 llm_base_url := env('LLM_BASE_URL', 'https://api.deepseek.com/v1')
 llm_api_key := env('LLM_API_KEY', '')
 llm_model := env('LLM_MODEL', 'deepseek-chat')
 
-dart_defines := "--dart-define=AMAP_WEB_KEY=" + quote(amap_web_key) + " --dart-define=LLM_BASE_URL=" + quote(llm_base_url) + " --dart-define=LLM_API_KEY=" + quote(llm_api_key) + " --dart-define=LLM_MODEL=" + quote(llm_model)
+dart_defines := "--dart-define=AMAP_WEB_KEY=" + quote(amap_web_key) + " --dart-define=AMAP_ANDROID_KEY=" + quote(amap_android_key) + " --dart-define=AMAP_IOS_KEY=" + quote(amap_ios_key) + " --dart-define=LLM_BASE_URL=" + quote(llm_base_url) + " --dart-define=LLM_API_KEY=" + quote(llm_api_key) + " --dart-define=LLM_MODEL=" + quote(llm_model)
 
 # 列出所有可用命令
 default:

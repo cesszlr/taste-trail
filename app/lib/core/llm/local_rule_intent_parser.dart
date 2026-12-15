@@ -6,6 +6,10 @@ class LocalRuleIntentParser implements IntentParserService {
   const LocalRuleIntentParser();
 
   static const List<String> _knownCategories = <String>[
+    '中餐',
+    '粉面快餐',
+    '粉面',
+    '快餐',
     '粤菜',
     '砂锅',
     '潮汕火锅',

@@ -444,25 +444,36 @@ class _ThemeOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final TasteTrailColors c = context.ttColors;
+    final Duration duration = TasteTrailMotion.resolve(
+      context,
+      TasteTrailMotion.fast,
+    );
     return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: active ? c.brandTint : c.bgElevated,
-            borderRadius: BorderRadius.circular(9),
-            border: Border.all(
-              color: active ? c.brandPrimary : Colors.transparent,
+      child: TastePressScale(
+        pressedScale: 0.96,
+        child: GestureDetector(
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: duration,
+            curve: TasteTrailMotion.easeOut,
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: active ? c.brandTint : c.bgElevated,
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(
+                color: active ? c.brandPrimary : Colors.transparent,
+              ),
             ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-              color: active ? c.brandPrimary : c.textSecondary,
+            child: AnimatedDefaultTextStyle(
+              duration: duration,
+              curve: TasteTrailMotion.easeOut,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                color: active ? c.brandPrimary : c.textSecondary,
+              ),
+              child: Text(label),
             ),
           ),
         ),

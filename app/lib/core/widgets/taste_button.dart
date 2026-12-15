@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/taste_trail_theme.dart';
+import 'taste_press_scale.dart';
 
 enum TasteButtonVariant { primary, tinted, subtle }
 
@@ -49,29 +50,45 @@ class TasteButton extends StatelessWidget {
         ),
     };
 
-    return Material(
-      color: bg,
-      borderRadius: BorderRadius.circular(borderRadius),
-      child: InkWell(
-        onTap: onTap,
+    final Duration duration = TasteTrailMotion.resolve(
+      context,
+      TasteTrailMotion.fast,
+    );
+
+    return TastePressScale(
+      enabled: !disabled,
+      pressedScale: 0.97,
+      child: Material(
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(borderRadius),
-        child: Container(
-          height: height,
-          width: fullWidth ? double.infinity : null,
-          padding: padding,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(borderRadius),
-            border: border == null ? null : Border.all(color: border),
-          ),
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: fontSize,
-              fontWeight: FontWeight.w700,
-              color: fg,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(borderRadius),
+          child: AnimatedContainer(
+            duration: duration,
+            curve: TasteTrailMotion.easeOut,
+            height: height,
+            width: fullWidth ? double.infinity : null,
+            padding: padding,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(borderRadius),
+              border: border == null ? null : Border.all(color: border),
+            ),
+            child: AnimatedDefaultTextStyle(
+              duration: duration,
+              curve: TasteTrailMotion.easeOut,
+              style: TextStyle(
+                fontSize: fontSize,
+                fontWeight: FontWeight.w700,
+                color: fg,
+              ),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ),
         ),

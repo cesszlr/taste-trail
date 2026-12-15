@@ -31,7 +31,25 @@ class AppDatabase extends _$AppDatabase {
     },
   );
 
-  /// Seeds initial collections and prototype sample shops on first launch.
+  /// Ensures the built-in personal collection (`col-private`) always exists,
+  /// even in release builds where prototype demo data is not seeded.
+  Future<void> ensureDefaultCollection({DateTime? now}) async {
+    final DateTime anchor = now ?? DateTime.now();
+    await into(collections).insert(
+      CollectionsCompanion.insert(
+        id: 'col-private',
+        name: '我的私藏',
+        isWiki: const Value<bool>(false),
+        members: const Value<List<String>>(<String>['我']),
+        createdAt: anchor,
+        updatedAt: anchor,
+      ),
+      mode: InsertMode.insertOrIgnore,
+    );
+  }
+
+  /// Seeds initial collections and prototype sample shops on first launch
+  /// (intended for debug builds and automated tests only).
   Future<void> seedIfEmpty({DateTime? now}) async {
     final int count = await (select(shops)..limit(1)).get().then((List<Shop> r) => r.length);
     if (count > 0) return;
@@ -40,7 +58,9 @@ class AppDatabase extends _$AppDatabase {
 
     await transaction(() async {
       await batch((Batch b) {
-        b.insertAll(collections, <CollectionsCompanion>[
+        b.insertAll(
+          collections,
+          <CollectionsCompanion>[
           CollectionsCompanion.insert(
             id: 'col-private',
             name: '我的私藏',
@@ -67,7 +87,9 @@ class AppDatabase extends _$AppDatabase {
             createdAt: anchor.subtract(const Duration(days: 70)),
             updatedAt: anchor.subtract(const Duration(days: 5)),
           ),
-        ]);
+        ],
+          mode: InsertMode.insertOrIgnore,
+        );
 
         b.insertAll(shops, <ShopsCompanion>[
           ShopsCompanion.insert(

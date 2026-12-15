@@ -69,13 +69,33 @@ class StatusStamp extends StatelessWidget {
       ),
     );
 
-    if (!dashed) return inner;
-    return CustomPaint(
-      painter: _DashedRoundedRectPainter(
-        color: border,
-        radius: stampRadius,
+    final Widget stamp = dashed
+        ? CustomPaint(
+            painter: _DashedRoundedRectPainter(
+              color: border,
+              radius: stampRadius,
+            ),
+            child: inner,
+          )
+        : inner;
+
+    return AnimatedSwitcher(
+      duration: TasteTrailMotion.resolve(context, TasteTrailMotion.normal),
+      switchInCurve: TasteTrailMotion.easeOut,
+      switchOutCurve: TasteTrailMotion.easeOut,
+      transitionBuilder: (Widget child, Animation<double> animation) {
+        return FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.92, end: 1.0).animate(animation),
+            child: child,
+          ),
+        );
+      },
+      child: KeyedSubtree(
+        key: ValueKey<(ShopStatus, bool)>((status, compact)),
+        child: stamp,
       ),
-      child: inner,
     );
   }
 }

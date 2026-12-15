@@ -62,17 +62,28 @@ class DecayBar extends StatelessWidget {
     }
 
     final double progress = (days / 70.0).clamp(0.0, 1.0);
+    final Duration duration = TasteTrailMotion.resolve(
+      context,
+      TasteTrailMotion.smooth,
+    );
 
     return Row(
       children: <Widget>[
         Expanded(
           child: ClipRRect(
             borderRadius: BorderRadius.circular(99),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 4,
-              backgroundColor: c.bgElevated,
-              valueColor: AlwaysStoppedAnimation<Color>(activeColor),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0.0, end: progress),
+              duration: duration,
+              curve: TasteTrailMotion.easeOut,
+              builder: (BuildContext context, double value, _) {
+                return LinearProgressIndicator(
+                  value: value,
+                  minHeight: 4,
+                  backgroundColor: c.bgElevated,
+                  valueColor: AlwaysStoppedAnimation<Color>(activeColor),
+                );
+              },
             ),
           ),
         ),

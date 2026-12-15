@@ -155,10 +155,10 @@ class AmapWebLbsService implements LbsService {
               : 'weight',
           'page_size': 20,
           'page_num': 1,
-          'show_fields': 'business',
+          'show_fields': 'business,photos',
         },
       );
-      return _parsePoiResponse(res.data, center: center);
+      return parsePoiResponse(res.data, center: center);
     } on Object {
       return const <NearbyPoi>[];
     }
@@ -183,16 +183,17 @@ class AmapWebLbsService implements LbsService {
           'types': '050000',
           'page_size': 20,
           'page_num': 1,
-          'show_fields': 'business',
+          'show_fields': 'business,photos',
         },
       );
-      return _parsePoiResponse(res.data, center: center);
+      return parsePoiResponse(res.data, center: center);
     } on Object {
       return const <NearbyPoi>[];
     }
   }
 
-  List<NearbyPoi> _parsePoiResponse(
+  @visibleForTesting
+  List<NearbyPoi> parsePoiResponse(
     dynamic data, {
     GcjPoint? center,
   }) {
@@ -225,6 +226,7 @@ class AmapWebLbsService implements LbsService {
       final double? parsedDistance =
           double.tryParse(_asString(raw['distance']) ?? '') ??
           (center != null ? CoordTransform.distanceMeters(center, pt) : null);
+      final List<String> photoUrls = _parsePhotoUrls(raw['photos']);
 
       items.add(
         NearbyPoi(
@@ -236,10 +238,34 @@ class AmapWebLbsService implements LbsService {
           category: category,
           price: double.tryParse(costStr ?? '')?.round(),
           distanceMeters: parsedDistance,
+          photoUrls: photoUrls,
         ),
       );
     }
     return items;
+  }
+
+  static List<String> _parsePhotoUrls(dynamic rawPhotos) {
+    if (rawPhotos is! List) return const <String>[];
+    final List<String> urls = <String>[];
+    for (final dynamic item in rawPhotos) {
+      String? url;
+      if (item is Map) {
+        url = _asString(item['url']);
+      } else if (item is String) {
+        url = _asString(item);
+      }
+      if (url == null) continue;
+      final Uri? parsed = Uri.tryParse(url);
+      if (parsed == null ||
+          (parsed.scheme != 'http' && parsed.scheme != 'https')) {
+        continue;
+      }
+      if (!urls.contains(url)) {
+        urls.add(url);
+      }
+    }
+    return urls;
   }
 
   /// AMap v5 `/place/around` requires `lng,lat` with at most 6 decimal places.

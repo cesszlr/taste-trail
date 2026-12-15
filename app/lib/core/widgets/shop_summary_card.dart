@@ -8,6 +8,7 @@ import 'decay_bar.dart';
 import 'status_stamp.dart';
 import 'taste_card.dart';
 import 'taste_chip.dart';
+import 'taste_press_scale.dart';
 import 'taste_shop_thumbnail.dart';
 
 /// High-density shop memory card matching `preview-light.png` & `preview-dark.png`.
@@ -16,10 +17,14 @@ class ShopSummaryCard extends StatelessWidget {
     super.key,
     required this.aggregate,
     required this.onTap,
+    this.distanceLabel,
+    this.footerTrailing,
   });
 
   final ShopAggregate aggregate;
   final VoidCallback onTap;
+  final String? distanceLabel;
+  final Widget? footerTrailing;
 
   @override
   Widget build(BuildContext context) {
@@ -27,9 +32,11 @@ class ShopSummaryCard extends StatelessWidget {
     final Shop shop = aggregate.shop;
     final int daysAgo = aggregate.daysSinceAnchor();
 
-    return TasteCard(
-      onTap: onTap,
-      padding: const EdgeInsets.all(TasteTrailSpacing.md),
+    return TastePressScale(
+      pressedScale: 0.985,
+      child: TasteCard(
+        onTap: onTap,
+        padding: const EdgeInsets.all(TasteTrailSpacing.md),
       child: Column(
         children: <Widget>[
           Row(
@@ -71,6 +78,9 @@ class ShopSummaryCard extends StatelessWidget {
                         if (shop.category.isNotEmpty) shop.category,
                         if (shop.price != null) '¥${shop.price}',
                         if (shop.visits > 0) '${shop.visits}次',
+                        if (distanceLabel != null &&
+                            distanceLabel!.trim().isNotEmpty)
+                          distanceLabel!.trim(),
                       ].join(' · '),
                       style: TasteTrailTypography.mono(
                         color: c.textSecondary,
@@ -148,15 +158,19 @@ class ShopSummaryCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: TasteTrailSpacing.sm),
-              Text(
-                shop.avoid.isNotEmpty
-                    ? '避雷：${shop.avoid.first.split('（').first}'
-                    : shop.updatedBy.split(' · ').first,
-                style: TextStyle(fontSize: 12, color: c.textMuted),
-              ),
+              if (footerTrailing != null)
+                footerTrailing!
+              else
+                Text(
+                  shop.avoid.isNotEmpty
+                      ? '避雷：${shop.avoid.first.split('（').first}'
+                      : shop.updatedBy.split(' · ').first,
+                  style: TextStyle(fontSize: 12, color: c.textMuted),
+                ),
             ],
           ),
         ],
+      ),
       ),
     );
   }

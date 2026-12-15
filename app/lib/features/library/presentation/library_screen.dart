@@ -7,6 +7,7 @@ import '../../../core/theme/taste_trail_theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../decide/presentation/decide_preset_provider.dart';
 import '../../log_entry/presentation/quick_log_sheet.dart';
+import '../../shop_map/domain/shop_map_filter.dart';
 import '../data/shop_repository_provider.dart';
 import '../domain/shop_aggregate.dart';
 
@@ -23,7 +24,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   static const List<String> _scenarioChips = <String>[
     '降温喝热汤',
     '40天没去的老店',
-    '和阿宁约饭',
+    '双人约饭',
   ];
 
   static const List<(String, ShopStatus?)> _statusTabs = <(String, ShopStatus?)>[
@@ -334,15 +335,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           chips: <String>{'30天+未去'},
           clearCollection: true,
         );
-      case '和阿宁约饭':
-        TasteCollection? shared;
-        for (final TasteCollection col in collections) {
-          if (col.name.contains('阿宁')) {
-            shared = col;
-            break;
-          }
-        }
-        shared ??= collections.cast<TasteCollection?>().firstWhere(
+      case '双人约饭':
+        final TasteCollection? shared =
+            collections.cast<TasteCollection?>().firstWhere(
           (TasteCollection? col) => col != null && col.isWiki,
           orElse: () => null,
         );
@@ -443,33 +438,17 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                       fit: BoxFit.cover,
                                     ),
                                   ),
-                                  const SizedBox(width: TasteTrailSpacing.md),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: <Widget>[
-                                        Text(
-                                          '味迹',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TasteTrailTypography.serif(
-                                            color: c.textPrimary,
-                                            fontSize: 24,
-                                            height: 1.1,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          '已沉淀 $checkedInCount 家 · 想去 $wishlistCount 家',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: c.textMuted,
-                                          ),
-                                        ),
-                                      ],
+                                  const SizedBox(width: TasteTrailSpacing.sm),
+                                  Flexible(
+                                    child: Text(
+                                      '味迹',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TasteTrailTypography.serif(
+                                        color: c.textPrimary,
+                                        fontSize: 24,
+                                        height: 1.1,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -477,18 +456,63 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                             ),
                             const SizedBox(width: TasteTrailSpacing.xs),
                             Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: <Widget>[
+                                GestureDetector(
+                                  key: const Key('library_map_entry'),
+                                  onTap: () => context.push(
+                                    '/map',
+                                    extra: ShopMapInitialArgs(
+                                      collectionId: _selectedCollectionId,
+                                      statusFilter: _statusFilter,
+                                      searchQuery: _searchQuery,
+                                    ),
+                                  ),
+                                  behavior: HitTestBehavior.opaque,
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      minWidth: 40,
+                                      minHeight: 40,
+                                    ),
+                                    child: Center(
+                                      child: Container(
+                                        width: 36,
+                                        height: 36,
+                                        decoration: BoxDecoration(
+                                          color: c.bgElevated,
+                                          borderRadius: BorderRadius.circular(
+                                            999,
+                                          ),
+                                          border: Border.all(
+                                            color: c.borderSubtle,
+                                          ),
+                                        ),
+                                        child: Icon(
+                                          Icons.map_outlined,
+                                          size: 18,
+                                          color: c.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 2),
                                 GestureDetector(
                                   key: const Key('library_search_toggle'),
                                   onTap: _toggleSearch,
                                   behavior: HitTestBehavior.opaque,
                                   child: ConstrainedBox(
                                     constraints: const BoxConstraints(
-                                      minWidth: 44,
-                                      minHeight: 44,
+                                      minWidth: 40,
+                                      minHeight: 40,
                                     ),
                                     child: Center(
-                                      child: Container(
+                                      child: AnimatedContainer(
+                                        duration: TasteTrailMotion.resolve(
+                                          context,
+                                          TasteTrailMotion.fast,
+                                        ),
+                                        curve: TasteTrailMotion.easeOut,
                                         width: 36,
                                         height: 36,
                                         decoration: BoxDecoration(
@@ -498,20 +522,31 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                           borderRadius: BorderRadius.circular(
                                             999,
                                           ),
-                                          border: _searchOpen
-                                              ? Border.all(
-                                                  color: c.brandPrimary,
-                                                )
-                                              : null,
+                                          border: Border.all(
+                                            color: _searchOpen
+                                                ? c.brandPrimary
+                                                : Colors.transparent,
+                                          ),
                                         ),
-                                        child: Icon(
-                                          _searchOpen
-                                              ? Icons.close_rounded
-                                              : Icons.search_rounded,
-                                          size: 18,
-                                          color: _searchOpen
-                                              ? c.brandTextOnTint
-                                              : c.textSecondary,
+                                        child: AnimatedSwitcher(
+                                          duration: TasteTrailMotion.resolve(
+                                            context,
+                                            TasteTrailMotion.fast,
+                                          ),
+                                          switchInCurve:
+                                              TasteTrailMotion.easeOut,
+                                          switchOutCurve:
+                                              TasteTrailMotion.easeOut,
+                                          child: Icon(
+                                            _searchOpen
+                                                ? Icons.close_rounded
+                                                : Icons.search_rounded,
+                                            key: ValueKey<bool>(_searchOpen),
+                                            size: 18,
+                                            color: _searchOpen
+                                                ? c.brandTextOnTint
+                                                : c.textSecondary,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -522,7 +557,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                   label: _sortLabel,
                                   onTap: _cycleSort,
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
+                                    horizontal: 10,
                                     vertical: 8,
                                   ),
                                   fontSize: 12,
@@ -531,49 +566,92 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                             ),
                           ],
                         ),
-                        if (_searchOpen) ...<Widget>[
-                          const SizedBox(height: TasteTrailSpacing.sm),
-                          Row(
-                            children: <Widget>[
-                              Expanded(
-                                child: TasteTextField(
-                                  key: const Key('library_search_input'),
-                                  controller: _searchController,
-                                  focusNode: _searchFocusNode,
-                                  hintText: '搜店名、菜名、商圈或短评…',
-                                  fillColor: c.bgSurface,
-                                  onSubmitted: (String value) =>
-                                      setState(() => _searchQuery = value),
-                                ),
-                              ),
-                              const SizedBox(width: TasteTrailSpacing.sm),
-                              TasteButton(
-                                key: const Key('library_search_submit'),
-                                label: _searchQuery.isEmpty ? '搜索' : '重置',
-                                variant: _searchQuery.isEmpty
-                                    ? TasteButtonVariant.tinted
-                                    : TasteButtonVariant.subtle,
-                                height: 40,
-                                borderRadius: TasteTrailSpacing.radiusSm,
-                                fontSize: 13,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                ),
-                                onTap: () {
-                                  if (_searchQuery.isNotEmpty) {
-                                    _searchController.clear();
-                                    setState(() => _searchQuery = '');
-                                  } else {
-                                    setState(
-                                      () =>
-                                          _searchQuery = _searchController.text,
-                                    );
-                                  }
-                                },
-                              ),
-                            ],
+                        const SizedBox(height: 6),
+                        Text(
+                          '已沉淀 $checkedInCount 家 · 想去 $wishlistCount 家',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: c.textMuted,
                           ),
-                        ],
+                        ),
+                        AnimatedSize(
+                          duration: TasteTrailMotion.resolve(
+                            context,
+                            TasteTrailMotion.normal,
+                          ),
+                          curve: TasteTrailMotion.easeOut,
+                          alignment: Alignment.topCenter,
+                          child: AnimatedSwitcher(
+                            duration: TasteTrailMotion.resolve(
+                              context,
+                              TasteTrailMotion.fast,
+                            ),
+                            switchInCurve: TasteTrailMotion.easeOut,
+                            switchOutCurve: TasteTrailMotion.easeOut,
+                            child: _searchOpen
+                                ? Padding(
+                                    key: const ValueKey<String>('search_open'),
+                                    padding: const EdgeInsets.only(
+                                      top: TasteTrailSpacing.sm,
+                                    ),
+                                    child: Row(
+                                      children: <Widget>[
+                                        Expanded(
+                                          child: TasteTextField(
+                                            key: const Key(
+                                              'library_search_input',
+                                            ),
+                                            controller: _searchController,
+                                            focusNode: _searchFocusNode,
+                                            hintText: '搜店名、菜名、商圈或短评…',
+                                            fillColor: c.bgSurface,
+                                            onSubmitted: (String value) =>
+                                                setState(
+                                              () => _searchQuery = value,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(
+                                          width: TasteTrailSpacing.sm,
+                                        ),
+                                        TasteButton(
+                                          key: const Key(
+                                            'library_search_submit',
+                                          ),
+                                          label:
+                                              _searchQuery.isEmpty ? '搜索' : '重置',
+                                          variant: _searchQuery.isEmpty
+                                              ? TasteButtonVariant.tinted
+                                              : TasteButtonVariant.subtle,
+                                          height: 40,
+                                          borderRadius:
+                                              TasteTrailSpacing.radiusSm,
+                                          fontSize: 13,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                          ),
+                                          onTap: () {
+                                            if (_searchQuery.isNotEmpty) {
+                                              _searchController.clear();
+                                              setState(() => _searchQuery = '');
+                                            } else {
+                                              setState(
+                                                () => _searchQuery =
+                                                    _searchController.text,
+                                              );
+                                            }
+                                          },
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                : const SizedBox.shrink(
+                                    key: ValueKey<String>('search_closed'),
+                                  ),
+                          ),
+                        ),
                         const SizedBox(height: TasteTrailSpacing.md),
                         TasteCard(
                           onTap: () => context.go('/decide'),
@@ -711,7 +789,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                         () => _statusFilter = tab.$2,
                                       ),
                                       behavior: HitTestBehavior.opaque,
-                                      child: Container(
+                                      child: AnimatedContainer(
+                                        duration: TasteTrailMotion.resolve(
+                                          context,
+                                          TasteTrailMotion.fast,
+                                        ),
+                                        curve: TasteTrailMotion.easeOut,
                                         padding: const EdgeInsets.symmetric(
                                           vertical: TasteTrailSpacing.sm,
                                         ),
@@ -725,8 +808,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                             ),
                                           ),
                                         ),
-                                        child: Text(
-                                          tab.$1,
+                                        child: AnimatedDefaultTextStyle(
+                                          duration: TasteTrailMotion.resolve(
+                                            context,
+                                            TasteTrailMotion.fast,
+                                          ),
+                                          curve: TasteTrailMotion.easeOut,
                                           style: TextStyle(
                                             fontSize: 13,
                                             fontWeight: active
@@ -736,6 +823,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                                 ? c.textPrimary
                                                 : c.textMuted,
                                           ),
+                                          child: Text(tab.$1),
                                         ),
                                       ),
                                     ),
@@ -802,72 +890,97 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     ),
                   ),
                 ),
-                if (_selectedTags.isNotEmpty)
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      TasteTrailSpacing.lg,
-                      TasteTrailSpacing.sm,
-                      TasteTrailSpacing.lg,
-                      0,
+                SliverToBoxAdapter(
+                  child: AnimatedSize(
+                    duration: TasteTrailMotion.resolve(
+                      context,
+                      TasteTrailMotion.fast,
                     ),
-                    sliver: SliverToBoxAdapter(
-                      child: Row(
-                        key: const Key('library_active_tags_bar'),
-                        children: <Widget>[
-                          Expanded(
-                            child: SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children: _selectedTags.map((String tag) {
-                                  return Padding(
-                                    padding: const EdgeInsets.only(
-                                      right: TasteTrailSpacing.sm,
-                                    ),
-                                    child: TasteChip(
-                                      key: Key('active_tag_chip_$tag'),
-                                      label: tag,
-                                      selected: true,
-                                      tone: TasteChipTone.tinted,
-                                      fontSize: 12,
-                                      padding: const EdgeInsets.fromLTRB(
-                                        10,
-                                        5,
-                                        6,
-                                        5,
-                                      ),
-                                      onDelete: () => setState(
-                                        () => _selectedTags.remove(tag),
-                                      ),
-                                    ),
-                                  );
-                                }).toList(growable: false),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: TasteTrailSpacing.xs),
-                          GestureDetector(
-                            key: const Key('clear_selected_tags_button'),
-                            onTap: () => setState(() => _selectedTags.clear()),
-                            behavior: HitTestBehavior.opaque,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 4,
-                              ),
-                              child: Text(
-                                '清空',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: c.textMuted,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                    curve: TasteTrailMotion.easeOut,
+                    alignment: Alignment.topCenter,
+                    child: AnimatedSwitcher(
+                      duration: TasteTrailMotion.resolve(
+                        context,
+                        TasteTrailMotion.fast,
                       ),
+                      switchInCurve: TasteTrailMotion.easeOut,
+                      switchOutCurve: TasteTrailMotion.easeOut,
+                      child: _selectedTags.isEmpty
+                          ? const SizedBox.shrink(
+                              key: ValueKey<String>('tags_bar_empty'),
+                            )
+                          : Padding(
+                              key: const ValueKey<String>('tags_bar_active'),
+                              padding: const EdgeInsets.fromLTRB(
+                                TasteTrailSpacing.lg,
+                                TasteTrailSpacing.sm,
+                                TasteTrailSpacing.lg,
+                                0,
+                              ),
+                              child: Row(
+                                key: const Key('library_active_tags_bar'),
+                                children: <Widget>[
+                                  Expanded(
+                                    child: SingleChildScrollView(
+                                      scrollDirection: Axis.horizontal,
+                                      child: Row(
+                                        children: _selectedTags.map((
+                                          String tag,
+                                        ) {
+                                          return Padding(
+                                            padding: const EdgeInsets.only(
+                                              right: TasteTrailSpacing.sm,
+                                            ),
+                                            child: TasteChip(
+                                              key: Key('active_tag_chip_$tag'),
+                                              label: tag,
+                                              selected: true,
+                                              tone: TasteChipTone.tinted,
+                                              fontSize: 12,
+                                              padding:
+                                                  const EdgeInsets.fromLTRB(
+                                                10,
+                                                5,
+                                                6,
+                                                5,
+                                              ),
+                                              onDelete: () => setState(
+                                                () =>
+                                                    _selectedTags.remove(tag),
+                                              ),
+                                            ),
+                                          );
+                                        }).toList(growable: false),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: TasteTrailSpacing.xs),
+                                  GestureDetector(
+                                    key: const Key('clear_selected_tags_button'),
+                                    onTap: () =>
+                                        setState(() => _selectedTags.clear()),
+                                    behavior: HitTestBehavior.opaque,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 4,
+                                        vertical: 4,
+                                      ),
+                                      child: Text(
+                                        '清空',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: c.textMuted,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                     ),
                   ),
+                ),
                 if (shops.isEmpty)
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(

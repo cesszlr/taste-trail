@@ -1,3 +1,7 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -150,15 +154,123 @@ class _DeniedPhotoStorageService implements PhotoStorageService {
   @override
   Future<List<String>> pickFromGallery({int maxCount = 3}) async =>
       throw const PhotoPermissionDeniedException('相册');
+
+  @override
+  Future<List<String>> downloadRemotePhotos(
+    List<String> urls, {
+    int maxCount = 3,
+  }) async => const <String>[];
 }
 
 class _FakePhotoStorageService implements PhotoStorageService {
+  _FakePhotoStorageService({this.remoteUrlToAsset = const <String, String>{}});
+
+  final Map<String, String> remoteUrlToAsset;
+  final List<({List<String> urls, int maxCount})> downloadCalls =
+      <({List<String> urls, int maxCount})>[];
+
   @override
   Future<String?> pickFromCamera() async => 'assets/seed/brisket.jpg';
 
   @override
   Future<List<String>> pickFromGallery({int maxCount = 3}) async =>
       const <String>['assets/seed/hotpot.jpg'];
+
+  @override
+  Future<List<String>> downloadRemotePhotos(
+    List<String> urls, {
+    int maxCount = 3,
+  }) async {
+    downloadCalls.add((urls: List<String>.from(urls), maxCount: maxCount));
+    final List<String> result = <String>[];
+    for (final String url in urls) {
+      if (result.length >= maxCount) break;
+      final String? mapped = remoteUrlToAsset[url];
+      if (mapped != null) {
+        result.add(mapped);
+      }
+    }
+    return result;
+  }
+}
+
+class _PhotoPoiLbsService implements LbsService {
+  @override
+  void initialize(BuildContext context, {required bool privacyAgreed}) {}
+
+  @override
+  Future<GcjPoint?> getCurrentPosition() async =>
+      const GcjPoint(31.22352, 121.44581);
+
+  @override
+  Future<LocationAccessStatus> getLocationAccessStatus() async =>
+      LocationAccessStatus.granted;
+
+  @override
+  Future<bool> openLocationSettings() async => true;
+
+  @override
+  Future<List<NearbyPoi>> searchAroundPois(
+    GcjPoint center, {
+    String? keyword,
+    int radiusMeters = 300,
+  }) async {
+    return const <NearbyPoi>[
+      NearbyPoi(
+        id: 'poi-photo-1',
+        name: '高德首图小馆',
+        point: GcjPoint(31.2236, 121.4459),
+        address: '愚园路101号',
+        businessArea: '静安寺',
+        category: '本帮面馆',
+        price: 42,
+        distanceMeters: 50,
+        photoUrls: <String>[
+          'https://img.example.com/a1.jpg',
+          'https://img.example.com/a2.jpg',
+          'https://img.example.com/a3.jpg',
+          'https://img.example.com/a4.jpg',
+        ],
+      ),
+      NearbyPoi(
+        id: 'poi-photo-2',
+        name: '高德次选茶餐厅',
+        point: GcjPoint(31.2241, 121.4462),
+        address: '愚园路202号',
+        businessArea: '静安寺',
+        category: '粤菜砂锅',
+        price: 68,
+        distanceMeters: 120,
+        photoUrls: <String>[
+          'https://img.example.com/b1.jpg',
+          'https://img.example.com/b2.jpg',
+        ],
+      ),
+    ];
+  }
+
+  @override
+  Future<List<NearbyPoi>> searchKeywordPois(
+    String keyword, {
+    GcjPoint? center,
+    String? city,
+  }) async => const <NearbyPoi>[];
+}
+
+class _StubDioAdapter implements HttpClientAdapter {
+  _StubDioAdapter(this._handler);
+
+  final Future<ResponseBody> Function(RequestOptions options) _handler;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) => _handler(options);
+
+  @override
+  void close({bool force = false}) {}
 }
 
 void main() {
@@ -180,11 +292,11 @@ void main() {
             .addCategory('  云贵菜  ');
         await container
             .read(quickCategoriesProvider.notifier)
-            .removeCategory('本帮面馆');
+            .removeCategory('中餐');
 
         final List<String> updated = container.read(quickCategoriesProvider);
         expect(updated, contains('云贵菜'));
-        expect(updated, isNot(contains('本帮面馆')));
+        expect(updated, isNot(contains('中餐')));
         expect(updated.where((String c) => c == '云贵菜').length, 1);
 
         // Re-create container to verify SharedPreferences persistence.
@@ -209,11 +321,11 @@ void main() {
 
         await container.read(quickTagsProvider.notifier).addTag('停车方便');
         await container.read(quickTagsProvider.notifier).addTag('  停车方便  ');
-        await container.read(quickTagsProvider.notifier).removeTag('需排队');
+        await container.read(quickTagsProvider.notifier).removeTag('性价比高');
 
         final List<String> updated = container.read(quickTagsProvider);
         expect(updated, contains('停车方便'));
-        expect(updated, isNot(contains('需排队')));
+        expect(updated, isNot(contains('性价比高')));
         expect(updated.where((String t) => t == '停车方便').length, 1);
 
         final ProviderContainer reloaded = ProviderContainer();
@@ -262,16 +374,16 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('记一家'), findsOneWidget);
-        expect(find.text('本帮面馆'), findsOneWidget);
+        expect(find.text('中餐'), findsOneWidget);
 
         // Enter manage mode and delete an existing category.
         await tester.tap(find.byKey(const Key('manage_categories_button')));
         await tester.pumpAndSettle();
-        final Finder deleteDefaultCategory = find.bySemanticsLabel('删除本帮面馆');
+        final Finder deleteDefaultCategory = find.bySemanticsLabel('删除中餐');
         await tester.ensureVisible(deleteDefaultCategory);
         await tester.tap(deleteDefaultCategory);
         await tester.pumpAndSettle();
-        expect(find.text('本帮面馆'), findsNothing);
+        expect(find.text('中餐'), findsNothing);
         await tester.tap(find.byKey(const Key('manage_categories_button')));
         await tester.pumpAndSettle();
 
@@ -535,9 +647,9 @@ void main() {
         await tester.tap(find.byKey(const Key('expand_tags_button')));
         await tester.pumpAndSettle();
 
-        expect(find.text('深夜食堂'), findsOneWidget);
-        await tester.ensureVisible(find.text('深夜食堂'));
-        await tester.tap(find.text('深夜食堂'));
+        expect(find.text('适合聚餐'), findsOneWidget);
+        await tester.ensureVisible(find.text('适合聚餐'));
+        await tester.tap(find.text('适合聚餐'));
         await tester.pumpAndSettle();
 
         // Add a custom tag and verify it is auto-selected.
@@ -555,12 +667,12 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(manageTagsBtn);
         await tester.pumpAndSettle();
-        final Finder deleteTag = find.bySemanticsLabel('删除需排队');
+        final Finder deleteTag = find.bySemanticsLabel('删除性价比高');
         await tester.ensureVisible(deleteTag);
         await tester.pumpAndSettle();
         await tester.tap(deleteTag);
         await tester.pumpAndSettle();
-        expect(find.text('需排队'), findsNothing);
+        expect(find.text('性价比高'), findsNothing);
         await tester.ensureVisible(manageTagsBtn);
         await tester.pumpAndSettle();
         await tester.tap(manageTagsBtn);
@@ -585,7 +697,7 @@ void main() {
         final ShopAggregate saved = allShops.firstWhere(
           (ShopAggregate s) => s.shop.name == '深夜面摊',
         );
-        expect(saved.shop.tags, <String>['热乎', '一人食', '深夜食堂', '停车方便']);
+        expect(saved.shop.tags, <String>['热乎', '一人食', '适合聚餐', '停车方便']);
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump(const Duration(milliseconds: 100));
@@ -735,5 +847,221 @@ void main() {
       },
       timeout: const Timeout(Duration(seconds: 20)),
     );
+
+    testWidgets(
+      'auto-imports top AMap POI photos, replaces them on POI switch, and keeps manual photos',
+      (WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        late AppDatabase db;
+        await tester.runAsync(() async {
+          db = AppDatabase(NativeDatabase.memory());
+          await db.seedIfEmpty();
+        });
+
+        final _FakePhotoStorageService fakePhotoStorage =
+            _FakePhotoStorageService(
+              remoteUrlToAsset: const <String, String>{
+                'https://img.example.com/a1.jpg': 'assets/seed/croissant.jpg',
+                'https://img.example.com/a2.jpg': 'assets/seed/hotpot.jpg',
+                'https://img.example.com/a3.jpg': 'assets/seed/fish.jpg',
+                'https://img.example.com/a4.jpg': 'assets/seed/brisket.jpg',
+                'https://img.example.com/b1.jpg': 'assets/seed/hotpot.jpg',
+                'https://img.example.com/b2.jpg': 'assets/seed/yakitori.jpg',
+              },
+            );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(db),
+              lbsServiceProvider.overrideWithValue(_PhotoPoiLbsService()),
+              photoStorageServiceProvider.overrideWithValue(fakePhotoStorage),
+            ],
+            child: MaterialApp(
+              theme: TasteTrailTheme.light(),
+              home: const Scaffold(body: QuickLogSheet()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Auto-selected first nearby POI imports top 3 photos (capped by _maxPhotos).
+        expect(find.text('高德首图小馆'), findsOneWidget);
+        expect(fakePhotoStorage.downloadCalls.length, 1);
+        expect(fakePhotoStorage.downloadCalls.first.maxCount, 3);
+        expect(find.text('已附 3 张图 · 展开查看'), findsOneWidget);
+
+        // Expand optional section and verify 3 photos are populated.
+        await tester.ensureVisible(
+          find.byKey(const Key('toggle_optional_fields_button')),
+        );
+        await tester.tap(
+          find.byKey(const Key('toggle_optional_fields_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('照片  3/3'), findsOneWidget);
+        expect(find.text('封面'), findsOneWidget);
+
+        // Remove one auto photo and add one manual camera photo.
+        await tester.ensureVisible(find.byKey(const Key('remove_photo_2')));
+        await tester.tap(find.byKey(const Key('remove_photo_2')));
+        await tester.pumpAndSettle();
+        expect(find.text('照片  2/3'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('photo_camera_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('照片  3/3'), findsOneWidget);
+
+        // Clear shop name & select second POI: old auto photos are replaced, manual photo is preserved.
+        await tester.ensureVisible(
+          find.byKey(const Key('clear_shop_name_button')),
+        );
+        await tester.tap(find.byKey(const Key('clear_shop_name_button')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('poi_suggestion_list')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('poi_suggestion_item_1')));
+        await tester.pumpAndSettle();
+
+        expect(fakePhotoStorage.downloadCalls.length, 2);
+        expect(fakePhotoStorage.downloadCalls.last.maxCount, 2);
+
+        // Save and verify persisted photos include manual photo + new POI photos.
+        await tester.tap(find.byKey(const Key('quick_log_save_button')));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pumpAndSettle();
+
+        late List<ShopAggregate> allShops;
+        await tester.runAsync(() async {
+          allShops = await DriftShopRepository(db).watchAllShops().first;
+        });
+        final ShopAggregate saved = allShops.firstWhere(
+          (ShopAggregate s) => s.shop.name == '高德次选茶餐厅',
+        );
+        expect(
+          saved.photos.map((ShopPhoto p) => p.uri).toList(),
+          <String>[
+            'assets/seed/brisket.jpg',
+            'assets/seed/hotpot.jpg',
+            'assets/seed/yakitori.jpg',
+          ],
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.runAsync(() => db.close());
+      },
+      timeout: const Timeout(Duration(seconds: 20)),
+    );
+  });
+
+  group('LocalPhotoStorageService.downloadRemotePhotos', () {
+    test(
+      'downloads top remote photos to local files, skips failed ones, and respects maxCount',
+      () async {
+        final Directory tempDir = await Directory.systemTemp.createTemp(
+          'taste_trail_photo_test_',
+        );
+        addTearDown(() async {
+          if (tempDir.existsSync()) {
+            await tempDir.delete(recursive: true);
+          }
+        });
+
+        final Dio dio = Dio();
+        dio.httpClientAdapter = _StubDioAdapter((RequestOptions options) async {
+          final String url = options.uri.toString();
+          if (url.contains('broken')) {
+            return ResponseBody.fromString('not found', 404);
+          }
+          if (url.contains('png')) {
+            return ResponseBody.fromBytes(
+              <int>[137, 80, 78, 71],
+              200,
+              headers: <String, List<String>>{
+                Headers.contentTypeHeader: <String>['image/png'],
+              },
+            );
+          }
+          return ResponseBody.fromBytes(
+            <int>[255, 216, 255, 224],
+            200,
+            headers: <String, List<String>>{
+              Headers.contentTypeHeader: <String>['image/jpeg'],
+            },
+          );
+        });
+
+        final LocalPhotoStorageService service = LocalPhotoStorageService(
+          dio: dio,
+          documentsDirectoryProvider: () async => tempDir,
+        );
+
+        final List<String> saved = await service.downloadRemotePhotos(
+          const <String>[
+            'https://img.example.com/1.png',
+            'https://img.example.com/broken.jpg',
+            'https://img.example.com/2.jpg',
+            'https://img.example.com/3.jpg',
+            'https://img.example.com/4.jpg',
+          ],
+          maxCount: 3,
+        );
+
+        expect(saved.length, 3);
+        expect(saved[0].endsWith('.png'), isTrue);
+        expect(saved[1].endsWith('.jpg'), isTrue);
+        expect(saved[2].endsWith('.jpg'), isTrue);
+        for (final String path in saved) {
+          expect(File(path).existsSync(), isTrue);
+          expect(File(path).lengthSync(), greaterThan(0));
+        }
+      },
+    );
+  });
+
+  group('AmapWebLbsService.parsePoiResponse', () {
+    test('extracts deduplicated valid http/https photo URLs from AMap photos', () {
+      final AmapWebLbsService service = AmapWebLbsService();
+      final List<NearbyPoi> pois = service.parsePoiResponse(<String, dynamic>{
+        'status': '1',
+        'pois': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'B001',
+            'name': '老字号馄饨店',
+            'location': '121.4459,31.2236',
+            'address': '愚园路88号',
+            'type': '餐饮服务;中餐厅;本帮江浙菜',
+            'business': <String, dynamic>{
+              'cost': '35.0',
+              'business_area': '静安寺',
+            },
+            'photos': <dynamic>[
+              <String, dynamic>{
+                'title': '招牌',
+                'url': 'http://store.is.autonavi.com/showpic/1.jpg',
+              },
+              <String, dynamic>{
+                'title': '重复',
+                'url': 'http://store.is.autonavi.com/showpic/1.jpg',
+              },
+              <String, dynamic>{
+                'title': '环境',
+                'url': 'https://store.is.autonavi.com/showpic/2.jpg',
+              },
+              <String, dynamic>{'title': '无效', 'url': 'ftp://invalid/3.jpg'},
+              <String, dynamic>{'title': '空', 'url': ''},
+            ],
+          },
+        ],
+      });
+
+      expect(pois.length, 1);
+      expect(pois.first.photoUrls, <String>[
+        'http://store.is.autonavi.com/showpic/1.jpg',
+        'https://store.is.autonavi.com/showpic/2.jpg',
+      ]);
+    });
   });
 }

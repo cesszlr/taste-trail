@@ -6,6 +6,7 @@ export 'taste_button.dart';
 export 'taste_card.dart';
 export 'taste_chip.dart';
 export 'taste_dialog.dart';
+export 'taste_press_scale.dart';
 export 'taste_shop_thumbnail.dart';
 export 'taste_text_field.dart';
 export 'taste_trail_bottom_nav.dart';

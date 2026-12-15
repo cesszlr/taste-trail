@@ -26,6 +26,7 @@ class NearbyPoi {
     this.category = '',
     this.price,
     this.distanceMeters,
+    this.photoUrls = const <String>[],
   });
 
   final String id;
@@ -36,6 +37,7 @@ class NearbyPoi {
   final String category;
   final int? price;
   final double? distanceMeters;
+  final List<String> photoUrls;
 }
 
 class CoordTransform {
