@@ -8,31 +8,40 @@ import 'package:taste_trail/core/database/app_database.dart';
 import 'package:taste_trail/core/database/database_provider.dart';
 
 void main() {
+  Future<void> pumpDrift(WidgetTester tester, {int cycles = 5}) async {
+    for (int i = 0; i < cycles; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 25)),
+      );
+      await tester.pump(const Duration(milliseconds: 80));
+    }
+  }
+
+  Future<AppDatabase> pumpTasteTrailApp(WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    late AppDatabase db;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await db.seedIfEmpty();
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+        ],
+        child: const TasteTrailApp(),
+      ),
+    );
+
+    await pumpDrift(tester, cycles: 8);
+    return db;
+  }
+
   testWidgets(
     'TasteTrail 3-Tab shell renders prototype-aligned UI and quick log sheet',
     (WidgetTester tester) async {
-      SharedPreferences.setMockInitialValues(<String, Object>{});
-      late AppDatabase db;
-      await tester.runAsync(() async {
-        db = AppDatabase(NativeDatabase.memory());
-        await db.seedIfEmpty();
-      });
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            appDatabaseProvider.overrideWithValue(db),
-          ],
-          child: const TasteTrailApp(),
-        ),
-      );
-
-      for (int i = 0; i < 10; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump(const Duration(milliseconds: 50));
-      }
+      final AppDatabase db = await pumpTasteTrailApp(tester);
 
       expect(find.text('味迹'), findsOneWidget);
       expect(find.text('降温喝热汤'), findsOneWidget);
@@ -46,18 +55,105 @@ void main() {
 
       await tester.tap(find.text('我的'));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('外观主题（实时联动双版品牌规范）'), findsOneWidget);
+      expect(find.text('外观主题'), findsOneWidget);
       expect(find.text('+ 新建集合'), findsOneWidget);
 
       await tester.tap(find.text('+ 记一家'));
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('记一家'), findsOneWidget);
-      expect(find.text('添加菜品或门头照（最多 3 张）'), findsOneWidget);
+      expect(find.text('更多记忆 · 选填'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 100));
       await tester.runAsync(() => db.close());
     },
     timeout: const Timeout(Duration(seconds: 20)),
+  );
+
+  testWidgets(
+    'Library search by dish, scenario preset navigation, detail checkin & delete',
+    (WidgetTester tester) async {
+      final AppDatabase db = await pumpTasteTrailApp(tester);
+
+      // 1. Top bar search by dish name ('吊龙' -> '老陈记潮汕鲜牛肉').
+      await tester.tap(find.byKey(const Key('library_search_toggle')));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.enterText(
+        find.byKey(const Key('library_search_input')),
+        '吊龙',
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.text('老陈记潮汕鲜牛肉'), findsOneWidget);
+      expect(find.text('山雀烘焙所'), findsNothing);
+
+      // Close search to restore full list.
+      await tester.tap(find.byKey(const Key('library_search_toggle')));
+      await tester.pump(const Duration(milliseconds: 200));
+
+      // 2. Open ShopDetailScreen and test checkin modal & delete.
+      await tester.tap(find.text('阿婆老灶牛腩煲'));
+      await pumpDrift(tester, cycles: 6);
+      expect(find.text('置顶一句话记忆'), findsOneWidget);
+      expect(find.text('所属集合'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('detail_primary_checkin_button')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.enterText(
+        find.byKey(const Key('checkin_note_input')),
+        '冬天再吃依然稳',
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.ensureVisible(
+        find.byKey(const Key('confirm_checkin_button')),
+      );
+      await tester.tap(find.byKey(const Key('confirm_checkin_button')));
+      await pumpDrift(tester, cycles: 5);
+      expect(find.text('冬天再吃依然稳'), findsOneWidget);
+
+      // Delete shop via More menu.
+      await tester.tap(find.byKey(const Key('detail_more_button')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.ensureVisible(find.byKey(const Key('detail_action_delete')));
+      await tester.tap(find.byKey(const Key('detail_action_delete')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.tap(find.byKey(const Key('confirm_delete_shop_button')));
+      await pumpDrift(tester, cycles: 5);
+      expect(find.text('阿婆老灶牛腩煲'), findsNothing);
+
+      // 3. Scenario chip carries preset into DecideScreen + blind box draw.
+      await tester.ensureVisible(find.text('40天没去的老店'));
+      await tester.tap(find.text('40天没去的老店'));
+      await pumpDrift(tester, cycles: 4);
+      expect(find.text('今天吃什么'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('blind_box_draw_button')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('blind_box_draw_button')));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('盲盒已锁定'), findsOneWidget);
+
+      // 4. Empty state when all shops deleted shows 0-record onboarding.
+      await tester.tap(find.text('食迹'));
+      await pumpDrift(tester, cycles: 4);
+      await tester.runAsync(() async {
+        await db.delete(db.shopPhotos).go();
+        await db.delete(db.checkinLogs).go();
+        await db.delete(db.shopCollections).go();
+        await db.delete(db.shops).go();
+      });
+      await pumpDrift(tester, cycles: 5);
+      expect(find.text('记下你最近吃过的一家好店'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.runAsync(() => db.close());
+    },
+    timeout: const Timeout(Duration(seconds: 25)),
   );
 }

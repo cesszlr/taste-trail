@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 
 import '../config/app_env.dart';
 import 'decision_query.dart';
+import 'local_rule_intent_parser.dart';
 
 class IntentParseException implements Exception {
   const IntentParseException(this.message);
@@ -27,15 +28,18 @@ class OpenAiCompatibleIntentParser implements IntentParserService {
     String? baseUrl,
     String? apiKey,
     String? model,
+    IntentParserService? fallbackParser,
   })  : _dio = dio ?? Dio(),
         _baseUrl = (baseUrl ?? AppEnv.llmBaseUrl).replaceAll(RegExp(r'/+$'), ''),
         _apiKey = apiKey ?? AppEnv.llmApiKey,
-        _model = model ?? AppEnv.llmModel;
+        _model = model ?? AppEnv.llmModel,
+        _fallbackParser = fallbackParser ?? const LocalRuleIntentParser();
 
   final Dio _dio;
   final String _baseUrl;
   final String _apiKey;
   final String _model;
+  final IntentParserService _fallbackParser;
 
   static const String _systemPrompt = '''
 你是「味迹 TasteTrail」餐饮决策意图解析器。
@@ -64,9 +68,7 @@ class OpenAiCompatibleIntentParser implements IntentParserService {
     }
 
     if (_apiKey.trim().isEmpty) {
-      throw const IntentParseException(
-        '未配置 LLM_API_KEY，无法调用云端自然语言解析；可先使用下方快捷标签筛选。',
-      );
+      return _fallbackParser.parse(trimmed, activeChips: activeChips);
     }
 
     try {
@@ -96,12 +98,10 @@ class OpenAiCompatibleIntentParser implements IntentParserService {
       );
       return DecisionQuery.fromJson(decoded, rawText: trimmed)
           .mergeWithChips(activeChips);
-    } on DioException catch (e) {
-      throw IntentParseException(
-        '云端意图解析请求失败（${e.response?.statusCode ?? e.type.name}）',
-      );
-    } on FormatException catch (e) {
-      throw IntentParseException('云端意图解析返回格式异常：${e.message}');
+    } on DioException {
+      return _fallbackParser.parse(trimmed, activeChips: activeChips);
+    } on FormatException {
+      return _fallbackParser.parse(trimmed, activeChips: activeChips);
     }
   }
 

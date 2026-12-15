@@ -10,6 +10,7 @@ class DecisionQuery {
     this.walkingMinutes,
     this.keywords = const <String>[],
     this.suggestedDirections = const <String>[],
+    this.usedLocalFallback = false,
   });
 
   final String rawText;
@@ -21,6 +22,7 @@ class DecisionQuery {
   final int? walkingMinutes;
   final List<String> keywords;
   final List<String> suggestedDirections;
+  final bool usedLocalFallback;
 
   bool get isEmpty =>
       rawText.trim().isEmpty &&
@@ -106,6 +108,7 @@ class DecisionQuery {
       walkingMinutes: nextWalkingMinutes,
       keywords: nextKeywords.toList(growable: false),
       suggestedDirections: suggestedDirections,
+      usedLocalFallback: usedLocalFallback,
     );
   }
 }

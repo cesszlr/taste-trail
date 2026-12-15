@@ -140,6 +140,16 @@ class $ShopsTable extends Shops with TableInfo<$ShopsTable, Shop> {
         requiredDuringInsert: false,
         defaultValue: const Constant('[]'),
       ).withConverter<List<String>>($ShopsTable.$converteravoid);
+  @override
+  late final GeneratedColumnWithTypeConverter<List<String>, String> tags =
+      GeneratedColumn<String>(
+        'tags',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant('[]'),
+      ).withConverter<List<String>>($ShopsTable.$convertertags);
   static const VerificationMeta _noteMeta = const VerificationMeta('note');
   @override
   late final GeneratedColumn<String> note = GeneratedColumn<String>(
@@ -244,6 +254,7 @@ class $ShopsTable extends Shops with TableInfo<$ShopsTable, Shop> {
     address,
     mustOrder,
     avoid,
+    tags,
     note,
     visits,
     lastVisitedAt,
@@ -451,6 +462,12 @@ class $ShopsTable extends Shops with TableInfo<$ShopsTable, Shop> {
           data['${effectivePrefix}avoid'],
         )!,
       ),
+      tags: $ShopsTable.$convertertags.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}tags'],
+        )!,
+      ),
       note: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}note'],
@@ -497,6 +514,8 @@ class $ShopsTable extends Shops with TableInfo<$ShopsTable, Shop> {
       const StringListConverter();
   static TypeConverter<List<String>, String> $converteravoid =
       const StringListConverter();
+  static TypeConverter<List<String>, String> $convertertags =
+      const StringListConverter();
 }
 
 class Shop extends DataClass implements Insertable<Shop> {
@@ -513,6 +532,7 @@ class Shop extends DataClass implements Insertable<Shop> {
   final String? address;
   final List<String> mustOrder;
   final List<String> avoid;
+  final List<String> tags;
   final String note;
   final int visits;
   final DateTime? lastVisitedAt;
@@ -535,6 +555,7 @@ class Shop extends DataClass implements Insertable<Shop> {
     this.address,
     required this.mustOrder,
     required this.avoid,
+    required this.tags,
     required this.note,
     required this.visits,
     this.lastVisitedAt,
@@ -580,6 +601,9 @@ class Shop extends DataClass implements Insertable<Shop> {
     {
       map['avoid'] = Variable<String>($ShopsTable.$converteravoid.toSql(avoid));
     }
+    {
+      map['tags'] = Variable<String>($ShopsTable.$convertertags.toSql(tags));
+    }
     map['note'] = Variable<String>(note);
     map['visits'] = Variable<int>(visits);
     if (!nullToAbsent || lastVisitedAt != null) {
@@ -620,6 +644,7 @@ class Shop extends DataClass implements Insertable<Shop> {
           : Value(address),
       mustOrder: Value(mustOrder),
       avoid: Value(avoid),
+      tags: Value(tags),
       note: Value(note),
       visits: Value(visits),
       lastVisitedAt: lastVisitedAt == null && nullToAbsent
@@ -654,6 +679,7 @@ class Shop extends DataClass implements Insertable<Shop> {
       address: serializer.fromJson<String?>(json['address']),
       mustOrder: serializer.fromJson<List<String>>(json['mustOrder']),
       avoid: serializer.fromJson<List<String>>(json['avoid']),
+      tags: serializer.fromJson<List<String>>(json['tags']),
       note: serializer.fromJson<String>(json['note']),
       visits: serializer.fromJson<int>(json['visits']),
       lastVisitedAt: serializer.fromJson<DateTime?>(json['lastVisitedAt']),
@@ -681,6 +707,7 @@ class Shop extends DataClass implements Insertable<Shop> {
       'address': serializer.toJson<String?>(address),
       'mustOrder': serializer.toJson<List<String>>(mustOrder),
       'avoid': serializer.toJson<List<String>>(avoid),
+      'tags': serializer.toJson<List<String>>(tags),
       'note': serializer.toJson<String>(note),
       'visits': serializer.toJson<int>(visits),
       'lastVisitedAt': serializer.toJson<DateTime?>(lastVisitedAt),
@@ -706,6 +733,7 @@ class Shop extends DataClass implements Insertable<Shop> {
     Value<String?> address = const Value.absent(),
     List<String>? mustOrder,
     List<String>? avoid,
+    List<String>? tags,
     String? note,
     int? visits,
     Value<DateTime?> lastVisitedAt = const Value.absent(),
@@ -728,6 +756,7 @@ class Shop extends DataClass implements Insertable<Shop> {
     address: address.present ? address.value : this.address,
     mustOrder: mustOrder ?? this.mustOrder,
     avoid: avoid ?? this.avoid,
+    tags: tags ?? this.tags,
     note: note ?? this.note,
     visits: visits ?? this.visits,
     lastVisitedAt: lastVisitedAt.present
@@ -756,6 +785,7 @@ class Shop extends DataClass implements Insertable<Shop> {
       address: data.address.present ? data.address.value : this.address,
       mustOrder: data.mustOrder.present ? data.mustOrder.value : this.mustOrder,
       avoid: data.avoid.present ? data.avoid.value : this.avoid,
+      tags: data.tags.present ? data.tags.value : this.tags,
       note: data.note.present ? data.note.value : this.note,
       visits: data.visits.present ? data.visits.value : this.visits,
       lastVisitedAt: data.lastVisitedAt.present
@@ -787,6 +817,7 @@ class Shop extends DataClass implements Insertable<Shop> {
           ..write('address: $address, ')
           ..write('mustOrder: $mustOrder, ')
           ..write('avoid: $avoid, ')
+          ..write('tags: $tags, ')
           ..write('note: $note, ')
           ..write('visits: $visits, ')
           ..write('lastVisitedAt: $lastVisitedAt, ')
@@ -814,6 +845,7 @@ class Shop extends DataClass implements Insertable<Shop> {
     address,
     mustOrder,
     avoid,
+    tags,
     note,
     visits,
     lastVisitedAt,
@@ -840,6 +872,7 @@ class Shop extends DataClass implements Insertable<Shop> {
           other.address == this.address &&
           other.mustOrder == this.mustOrder &&
           other.avoid == this.avoid &&
+          other.tags == this.tags &&
           other.note == this.note &&
           other.visits == this.visits &&
           other.lastVisitedAt == this.lastVisitedAt &&
@@ -864,6 +897,7 @@ class ShopsCompanion extends UpdateCompanion<Shop> {
   final Value<String?> address;
   final Value<List<String>> mustOrder;
   final Value<List<String>> avoid;
+  final Value<List<String>> tags;
   final Value<String> note;
   final Value<int> visits;
   final Value<DateTime?> lastVisitedAt;
@@ -887,6 +921,7 @@ class ShopsCompanion extends UpdateCompanion<Shop> {
     this.address = const Value.absent(),
     this.mustOrder = const Value.absent(),
     this.avoid = const Value.absent(),
+    this.tags = const Value.absent(),
     this.note = const Value.absent(),
     this.visits = const Value.absent(),
     this.lastVisitedAt = const Value.absent(),
@@ -911,6 +946,7 @@ class ShopsCompanion extends UpdateCompanion<Shop> {
     this.address = const Value.absent(),
     this.mustOrder = const Value.absent(),
     this.avoid = const Value.absent(),
+    this.tags = const Value.absent(),
     this.note = const Value.absent(),
     this.visits = const Value.absent(),
     this.lastVisitedAt = const Value.absent(),
@@ -939,6 +975,7 @@ class ShopsCompanion extends UpdateCompanion<Shop> {
     Expression<String>? address,
     Expression<String>? mustOrder,
     Expression<String>? avoid,
+    Expression<String>? tags,
     Expression<String>? note,
     Expression<int>? visits,
     Expression<DateTime>? lastVisitedAt,
@@ -963,6 +1000,7 @@ class ShopsCompanion extends UpdateCompanion<Shop> {
       if (address != null) 'address': address,
       if (mustOrder != null) 'must_order': mustOrder,
       if (avoid != null) 'avoid': avoid,
+      if (tags != null) 'tags': tags,
       if (note != null) 'note': note,
       if (visits != null) 'visits': visits,
       if (lastVisitedAt != null) 'last_visited_at': lastVisitedAt,
@@ -989,6 +1027,7 @@ class ShopsCompanion extends UpdateCompanion<Shop> {
     Value<String?>? address,
     Value<List<String>>? mustOrder,
     Value<List<String>>? avoid,
+    Value<List<String>>? tags,
     Value<String>? note,
     Value<int>? visits,
     Value<DateTime?>? lastVisitedAt,
@@ -1013,6 +1052,7 @@ class ShopsCompanion extends UpdateCompanion<Shop> {
       address: address ?? this.address,
       mustOrder: mustOrder ?? this.mustOrder,
       avoid: avoid ?? this.avoid,
+      tags: tags ?? this.tags,
       note: note ?? this.note,
       visits: visits ?? this.visits,
       lastVisitedAt: lastVisitedAt ?? this.lastVisitedAt,
@@ -1073,6 +1113,11 @@ class ShopsCompanion extends UpdateCompanion<Shop> {
         $ShopsTable.$converteravoid.toSql(avoid.value),
       );
     }
+    if (tags.present) {
+      map['tags'] = Variable<String>(
+        $ShopsTable.$convertertags.toSql(tags.value),
+      );
+    }
     if (note.present) {
       map['note'] = Variable<String>(note.value);
     }
@@ -1119,6 +1164,7 @@ class ShopsCompanion extends UpdateCompanion<Shop> {
           ..write('address: $address, ')
           ..write('mustOrder: $mustOrder, ')
           ..write('avoid: $avoid, ')
+          ..write('tags: $tags, ')
           ..write('note: $note, ')
           ..write('visits: $visits, ')
           ..write('lastVisitedAt: $lastVisitedAt, ')
@@ -2818,6 +2864,7 @@ typedef $$ShopsTableCreateCompanionBuilder = ShopsCompanion Function({
   Value<String?> address,
   Value<List<String>> mustOrder,
   Value<List<String>> avoid,
+  Value<List<String>> tags,
   Value<String> note,
   Value<int> visits,
   Value<DateTime?> lastVisitedAt,
@@ -2842,6 +2889,7 @@ typedef $$ShopsTableUpdateCompanionBuilder = ShopsCompanion Function({
   Value<String?> address,
   Value<List<String>> mustOrder,
   Value<List<String>> avoid,
+  Value<List<String>> tags,
   Value<String> note,
   Value<int> visits,
   Value<DateTime?> lastVisitedAt,
@@ -2989,6 +3037,12 @@ class $$ShopsTableFilterComposer extends Composer<_$AppDatabase, $ShopsTable> {
     column: $table.avoid,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
+
+  ColumnWithTypeConverterFilters<List<String>, List<String>, String> get tags =>
+      $composableBuilder(
+        column: $table.tags,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
 
   ColumnFilters<String> get note => $composableBuilder(
     column: $table.note,
@@ -3180,6 +3234,11 @@ class $$ShopsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get tags => $composableBuilder(
+    column: $table.tags,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get note => $composableBuilder(
     column: $table.note,
     builder: (column) => ColumnOrderings(column),
@@ -3270,6 +3329,9 @@ class $$ShopsTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<List<String>, String> get avoid =>
       $composableBuilder(column: $table.avoid, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<List<String>, String> get tags =>
+      $composableBuilder(column: $table.tags, builder: (column) => column);
 
   GeneratedColumn<String> get note =>
       $composableBuilder(column: $table.note, builder: (column) => column);
@@ -3420,6 +3482,7 @@ class $$ShopsTableTableManager
                 Value<String?> address = const Value.absent(),
                 Value<List<String>> mustOrder = const Value.absent(),
                 Value<List<String>> avoid = const Value.absent(),
+                Value<List<String>> tags = const Value.absent(),
                 Value<String> note = const Value.absent(),
                 Value<int> visits = const Value.absent(),
                 Value<DateTime?> lastVisitedAt = const Value.absent(),
@@ -3443,6 +3506,7 @@ class $$ShopsTableTableManager
                 address: address,
                 mustOrder: mustOrder,
                 avoid: avoid,
+                tags: tags,
                 note: note,
                 visits: visits,
                 lastVisitedAt: lastVisitedAt,
@@ -3468,6 +3532,7 @@ class $$ShopsTableTableManager
                 Value<String?> address = const Value.absent(),
                 Value<List<String>> mustOrder = const Value.absent(),
                 Value<List<String>> avoid = const Value.absent(),
+                Value<List<String>> tags = const Value.absent(),
                 Value<String> note = const Value.absent(),
                 Value<int> visits = const Value.absent(),
                 Value<DateTime?> lastVisitedAt = const Value.absent(),
@@ -3491,6 +3556,7 @@ class $$ShopsTableTableManager
                 address: address,
                 mustOrder: mustOrder,
                 avoid: avoid,
+                tags: tags,
                 note: note,
                 visits: visits,
                 lastVisitedAt: lastVisitedAt,

@@ -21,7 +21,7 @@ class TasteChip extends StatelessWidget {
     this.tone = TasteChipTone.tinted,
     this.onTap,
     this.onDelete,
-    this.padding = const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+    this.padding = const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
     this.fontSize = 12,
   });
 
@@ -59,7 +59,7 @@ class TasteChip extends StatelessWidget {
               ),
       TasteChipTone.tinted =>
         selected
-            ? (c.brandTint, c.brandPrimary, c.brandPrimary, FontWeight.w600)
+            ? (c.brandTint, c.brandTextOnTint, c.brandPrimary, FontWeight.w600)
             : (
                 c.bgElevated,
                 c.textSecondary,
@@ -68,7 +68,7 @@ class TasteChip extends StatelessWidget {
               ),
       TasteChipTone.softTint => (
         c.brandTint,
-        c.brandPrimary,
+        c.brandTextOnTint,
         Colors.transparent,
         FontWeight.w600,
       ),
@@ -113,11 +113,11 @@ class TasteChip extends StatelessWidget {
                     label: '删除$label',
                     button: true,
                     child: Padding(
-                      padding: const EdgeInsets.all(2),
+                      padding: const EdgeInsets.all(6),
                       child: Icon(
                         Icons.close_rounded,
-                        size: 13,
-                        color: fg.withValues(alpha: 0.78),
+                        size: 14,
+                        color: fg.withValues(alpha: 0.82),
                       ),
                     ),
                   ),

@@ -44,23 +44,24 @@ class StatusStamp extends StatelessWidget {
         ),
     };
 
+    const double stampRadius = 5;
     final Widget inner = Container(
       padding: EdgeInsets.symmetric(
-        horizontal: compact ? 7 : 9,
-        vertical: compact ? 2 : 3,
+        horizontal: compact ? 8 : 10,
+        vertical: compact ? 3 : 4,
       ),
       decoration: dashed
           ? null
           : BoxDecoration(
               color: bg,
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(stampRadius),
               border: Border.all(color: border, width: 1),
             ),
       child: Text(
         compact ? status.compactLabel : status.label,
         style: TextStyle(
           color: fg,
-          fontSize: compact ? 11 : 12,
+          fontSize: 12,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.3,
           height: 1.2,
@@ -70,7 +71,10 @@ class StatusStamp extends StatelessWidget {
 
     if (!dashed) return inner;
     return CustomPaint(
-      painter: _DashedRoundedRectPainter(color: border, radius: 6),
+      painter: _DashedRoundedRectPainter(
+        color: border,
+        radius: stampRadius,
+      ),
       child: inner,
     );
   }

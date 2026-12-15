@@ -50,6 +50,8 @@ class Shops extends Table {
       text().map(const StringListConverter()).withDefault(const Constant('[]'))();
   TextColumn get avoid =>
       text().map(const StringListConverter()).withDefault(const Constant('[]'))();
+  TextColumn get tags =>
+      text().map(const StringListConverter()).withDefault(const Constant('[]'))();
   TextColumn get note => text().withDefault(const Constant(''))();
 
   IntColumn get visits => integer().withDefault(const Constant(0))();

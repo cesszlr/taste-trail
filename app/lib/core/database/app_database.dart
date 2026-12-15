@@ -20,7 +20,16 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? driftDatabase(name: 'taste_trail_db'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (Migrator m, int from, int to) async {
+      if (from < 2) {
+        await m.addColumn(shops, shops.tags);
+      }
+    },
+  );
 
   /// Seeds initial collections and prototype sample shops on first launch.
   Future<void> seedIfEmpty({DateTime? now}) async {
@@ -73,6 +82,7 @@ class AppDatabase extends _$AppDatabase {
             address: const Value<String>('静安区愚园路68号'),
             mustOrder: const Value<List<String>>(<String>['柱侯萝卜牛腩煲', '腊味煲仔饭']),
             avoid: const Value<List<String>>(<String>['冰镇芥兰（偏老）']),
+            tags: const Value<List<String>>(<String>['热乎', '不辣', '性价比高']),
             note: const Value<String>('降温天必冲！牛腩炖到一抿就化，汤汁拌饭能干两碗。'),
             visits: const Value<int>(3),
             lastVisitedAt: Value<DateTime>(anchor.subtract(const Duration(days: 42))),
@@ -92,6 +102,7 @@ class AppDatabase extends _$AppDatabase {
             address: const Value<String>('长宁区虹桥路1438号'),
             mustOrder: const Value<List<String>>(<String>['吊龙', '胸口油', '手打生牛肉丸']),
             avoid: const Value<List<String>>(<String>['炸腐皮（吸油太腻）']),
+            tags: const Value<List<String>>(<String>['热乎', '不辣', '聚餐适合', '需排队']),
             note: const Value<String>('清汤牛骨锅底很鲜，不辣星人救星，6 点半后要排队。'),
             visits: const Value<int>(4),
             lastVisitedAt: Value<DateTime>(anchor.subtract(const Duration(days: 65))),
@@ -111,6 +122,7 @@ class AppDatabase extends _$AppDatabase {
             address: const Value<String>('静安区巨鹿路758号'),
             mustOrder: const Value<List<String>>(<String>['提灯', '紫苏鸡肉棒', '炭烤鸡皮']),
             avoid: const Value<List<String>>(<String>['明太子西葫芦（偏咸）']),
+            tags: const Value<List<String>>(<String>['适合约会', '深夜食堂']),
             note: const Value<String>('吧台看师傅炭烤很治愈，提灯爆浆完全不腥，记得提前订位。'),
             visits: const Value<int>(2),
             lastVisitedAt: Value<DateTime>(anchor.subtract(const Duration(days: 28))),
@@ -130,6 +142,7 @@ class AppDatabase extends _$AppDatabase {
             address: const Value<String>('徐汇区襄阳南路218号'),
             mustOrder: const Value<List<String>>(<String>['响油鳝丝', '草头圈子']),
             avoid: const Value<List<String>>(<String>[]),
+            tags: const Value<List<String>>(<String>['聚餐适合']),
             note: const Value<String>('阿宁收藏的社区老牌本帮菜，听说响油鳝丝很绝，周末去试试。'),
             visits: const Value<int>(0),
             createdAt: anchor.subtract(const Duration(days: 6)),
@@ -148,6 +161,7 @@ class AppDatabase extends _$AppDatabase {
             address: const Value<String>('长宁区愚园路1088号'),
             mustOrder: const Value<List<String>>(<String>['焦糖海盐可颂', 'Dirty']),
             avoid: const Value<List<String>>(<String>['抹茶巴斯克（偏甜）']),
+            tags: const Value<List<String>>(<String>['一人食']),
             note: const Value<String>('周末下午顺路买个可颂配咖啡很舒服，堂食座位少。'),
             visits: const Value<int>(2),
             lastVisitedAt: Value<DateTime>(anchor.subtract(const Duration(days: 11))),
@@ -167,6 +181,7 @@ class AppDatabase extends _$AppDatabase {
             address: const Value<String>('静安区南京西路1601号'),
             mustOrder: const Value<List<String>>(<String>['红糖糍粑']),
             avoid: const Value<List<String>>(<String>['招牌酸菜鱼（偏腥油重）']),
+            tags: const Value<List<String>>(<String>['需排队']),
             note: const Value<String>('营销太猛实际一般，吃完口很干，下次别被排队骗了。'),
             visits: const Value<int>(1),
             lastVisitedAt: Value<DateTime>(anchor.subtract(const Duration(days: 19))),
@@ -255,12 +270,6 @@ class AppDatabase extends _$AppDatabase {
             id: 'photo-yakitori',
             shopId: 'shop-yakitori',
             uri: 'assets/seed/yakitori.jpg',
-            createdAt: anchor,
-          ),
-          ShopPhotosCompanion.insert(
-            id: 'photo-nanmen',
-            shopId: 'shop-nanmen',
-            uri: 'assets/seed/croissant.jpg',
             createdAt: anchor,
           ),
           ShopPhotosCompanion.insert(

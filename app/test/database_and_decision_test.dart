@@ -5,6 +5,7 @@ import 'package:taste_trail/core/database/shop_status.dart';
 import 'package:taste_trail/core/lbs/geo_models.dart';
 import 'package:taste_trail/core/llm/decision_query.dart';
 import 'package:taste_trail/core/llm/llm_intent_parser.dart';
+import 'package:taste_trail/core/llm/local_rule_intent_parser.dart';
 import 'package:taste_trail/features/decide/domain/decision_engine.dart';
 import 'package:taste_trail/features/library/data/shop_repository.dart';
 import 'package:taste_trail/features/library/domain/shop_aggregate.dart';
@@ -77,6 +78,7 @@ void main() {
           longitude: 121.455,
           poiId: 'B00155FAKE',
           mustOrder: <String>['大排拌面'],
+          tags: <String>['热乎', ' 一人食 ', '热乎'],
         ),
         now: anchor,
       );
@@ -86,6 +88,76 @@ void main() {
       expect(saved!.shop.coordSystem, 'GCJ-02');
       expect(saved.shop.poiId, 'B00155FAKE');
       expect(saved.shop.mustOrder, containsAll(<String>['大排拌面', '辣肉浇头']));
+      expect(saved.shop.tags, <String>['热乎', '一人食']);
+    });
+
+    test('updateShop, copyShopToCollections, findDuplicate and deleteShop work',
+        () async {
+      await repo.updateShop(
+        'shop-nanmen',
+        const NewShopInput(
+          name: '南门小馆（新址）',
+          area: '永康路',
+          category: '本帮菜',
+          price: 78,
+          status: ShopStatus.mustRevisit,
+          collectionIds: <String>['col-private', 'col-weekend'],
+          mustOrder: <String>['响油鳝丝', '红烧肉'],
+          avoid: <String>['清炒时蔬'],
+          note: '转正后升级必二刷',
+          photoUris: <String>['assets/seed/brisket.jpg'],
+        ),
+        now: anchor,
+      );
+
+      final ShopAggregate? updated =
+          await repo.watchShopById('shop-nanmen').first;
+      expect(updated, isNotNull);
+      expect(updated!.shop.name, '南门小馆（新址）');
+      expect(updated.shop.visits, 1);
+      expect(updated.collections.length, 2);
+      expect(updated.photos.length, 1);
+
+      await repo.copyShopToCollections('shop-nanmen', <String>['col-lunch']);
+      final ShopAggregate? copied =
+          await repo.watchShopById('shop-nanmen').first;
+      expect(copied!.collections.map((c) => c.id), contains('col-lunch'));
+
+      final ShopAggregate? dupHit = await repo.findDuplicateInCollections(
+        name: '南门小馆（新址）',
+        collectionIds: const <String>['col-lunch'],
+      );
+      expect(dupHit?.shop.id, 'shop-nanmen');
+
+      final ShopAggregate? dupMiss = await repo.findDuplicateInCollections(
+        name: '不存在的店',
+        collectionIds: const <String>['col-lunch'],
+      );
+      expect(dupMiss, isNull);
+
+      await repo.deleteShop('shop-nanmen', now: anchor);
+      final ShopAggregate? deleted =
+          await repo.watchShopById('shop-nanmen').first;
+      expect(deleted, isNull);
+    });
+
+    test('incrementCheckin merges addedMustOrder and addedAvoid', () async {
+      await repo.incrementCheckin(
+        'shop-brisket',
+        logNote: '新增菜品测评',
+        addedMustOrder: const <String>['萝卜牛杂', '柱侯萝卜牛腩煲'],
+        addedAvoid: const <String>['冻柠茶'],
+        now: anchor,
+      );
+      final ShopAggregate? updated =
+          await repo.watchShopById('shop-brisket').first;
+      expect(updated, isNotNull);
+      expect(updated!.shop.mustOrder, contains('萝卜牛杂'));
+      expect(
+        updated.shop.mustOrder.where((String d) => d == '柱侯萝卜牛腩煲').length,
+        1,
+      );
+      expect(updated.shop.avoid, contains('冻柠茶'));
     });
   });
 
@@ -155,6 +227,18 @@ void main() {
       expect(result.isZeroMatch, isTrue);
       expect(result.suggestedDirections, contains('云南野生菌火锅'));
     });
+
+    test('matches shop tags in DecisionEngine keyword recall', () async {
+      final List<ShopAggregate> shops = await repo.watchAllShops().first;
+      final DecisionResult result = DecisionEngine.recommend(
+        allShops: shops,
+        query: const DecisionQuery(keywords: <String>['深夜食堂']),
+        now: anchor,
+      );
+
+      expect(result.candidates, isNotEmpty);
+      expect(result.candidates.first.aggregate.shop.id, 'shop-yakitori');
+    });
   });
 
   group('LLM intent parser & geo transform', () {
@@ -172,6 +256,28 @@ void main() {
       final DecisionQuery query = DecisionQuery.fromJson(parsed);
       expect(query.maxPrice, 60);
       expect(query.flavors, <String>['热乎', '不辣']);
+    });
+
+    test('LocalRuleIntentParser parses budget, flavor, days and OpenAI falls back',
+        () async {
+      const LocalRuleIntentParser local = LocalRuleIntentParser();
+      final DecisionQuery parsed = await local.parse(
+        '想吃点热乎的、不辣、人均60以内、30天没去的粤菜',
+      );
+      expect(parsed.maxPrice, 60);
+      expect(parsed.flavors, containsAll(<String>['热乎', '不辣']));
+      expect(parsed.minDaysAgo, 30);
+      expect(parsed.categories, contains('粤菜'));
+      expect(parsed.usedLocalFallback, isTrue);
+
+      final OpenAiCompatibleIntentParser remoteWithoutKey =
+          OpenAiCompatibleIntentParser(apiKey: '');
+      final DecisionQuery fallbackResult =
+          await remoteWithoutKey.parse('人均50以内不辣火锅');
+      expect(fallbackResult.maxPrice, 50);
+      expect(fallbackResult.flavors, contains('不辣'));
+      expect(fallbackResult.categories, contains('火锅'));
+      expect(fallbackResult.usedLocalFallback, isTrue);
     });
 
     test('CoordTransform shifts WGS-84 inside China to GCJ-02', () {

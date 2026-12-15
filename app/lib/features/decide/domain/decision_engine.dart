@@ -212,6 +212,7 @@ class DecisionEngine {
       agg.shop.category,
       agg.shop.area,
       agg.shop.note,
+      ...agg.shop.tags,
       ...agg.shop.mustOrder,
     ].join(' ').toLowerCase();
 

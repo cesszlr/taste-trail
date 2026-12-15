@@ -19,6 +19,7 @@ class NewShopInput {
     this.address,
     this.mustOrder = const <String>[],
     this.avoid = const <String>[],
+    this.tags = const <String>[],
     this.note = '',
     this.photoUris = const <String>[],
   });
@@ -35,6 +36,7 @@ class NewShopInput {
   final String? address;
   final List<String> mustOrder;
   final List<String> avoid;
+  final List<String> tags;
   final String note;
   final List<String> photoUris;
 }
@@ -48,9 +50,31 @@ abstract interface class ShopRepository {
 
   Future<String> createShop(NewShopInput input, {DateTime? now});
 
+  Future<void> updateShop(
+    String shopId,
+    NewShopInput input, {
+    DateTime? now,
+  });
+
+  Future<void> deleteShop(String shopId, {DateTime? now});
+
+  Future<void> copyShopToCollections(
+    String shopId,
+    List<String> targetCollectionIds, {
+    DateTime? now,
+  });
+
+  Future<ShopAggregate?> findDuplicateInCollections({
+    required String name,
+    String? poiId,
+    required List<String> collectionIds,
+  });
+
   Future<void> incrementCheckin(
     String shopId, {
     String? logNote,
+    List<String> addedMustOrder = const <String>[],
+    List<String> addedAvoid = const <String>[],
     DateTime? now,
   });
 
@@ -58,6 +82,8 @@ abstract interface class ShopRepository {
     String shopId, {
     required ShopStatus targetStatus,
     String? logNote,
+    List<String> addedMustOrder = const <String>[],
+    List<String> addedAvoid = const <String>[],
     DateTime? now,
   });
 
@@ -181,6 +207,7 @@ class DriftShopRepository implements ShopRepository {
               address: Value<String?>(input.address),
               mustOrder: Value<List<String>>(input.mustOrder),
               avoid: Value<List<String>>(input.avoid),
+              tags: Value<List<String>>(_normalizeTags(input.tags)),
               note: Value<String>(input.note.trim()),
               visits: Value<int>(checkedIn ? 1 : 0),
               lastVisitedAt: Value<DateTime?>(checkedIn ? timestamp : null),
@@ -196,6 +223,7 @@ class DriftShopRepository implements ShopRepository {
                 shopId: shopId,
                 collectionId: colId,
                 updatedAt: timestamp,
+                deletedAt: const Value<DateTime?>(null),
               ),
               mode: InsertMode.insertOrReplace,
             );
@@ -232,9 +260,179 @@ class DriftShopRepository implements ShopRepository {
   }
 
   @override
+  Future<void> updateShop(
+    String shopId,
+    NewShopInput input, {
+    DateTime? now,
+  }) async {
+    final DateTime timestamp = now ?? DateTime.now();
+    final List<String> colIds = input.collectionIds.isEmpty
+        ? const <String>['col-private']
+        : input.collectionIds.toSet().toList(growable: false);
+
+    await _db.transaction(() async {
+      final Shop? existing = await (_db.select(_db.shops)
+            ..where(($ShopsTable s) => s.id.equals(shopId)))
+          .getSingleOrNull();
+      if (existing == null || existing.deletedAt != null) return;
+
+      final bool transitioningToCheckedIn =
+          !existing.status.isCheckedIn && input.status.isCheckedIn;
+      final int nextVisits =
+          transitioningToCheckedIn && existing.visits == 0 ? 1 : existing.visits;
+      final DateTime? nextLastVisited = transitioningToCheckedIn
+          ? (existing.lastVisitedAt ?? timestamp)
+          : existing.lastVisitedAt;
+
+      await (_db.update(_db.shops)..where(($ShopsTable s) => s.id.equals(shopId)))
+          .write(
+        ShopsCompanion(
+          name: Value<String>(input.name.trim()),
+          area: Value<String>(input.area.trim()),
+          category: Value<String>(input.category.trim()),
+          price: Value<int?>(input.price),
+          status: Value<ShopStatus>(input.status),
+          latitude: Value<double?>(input.latitude),
+          longitude: Value<double?>(input.longitude),
+          poiId: Value<String?>(input.poiId),
+          address: Value<String?>(input.address),
+          mustOrder: Value<List<String>>(input.mustOrder),
+          avoid: Value<List<String>>(input.avoid),
+          tags: Value<List<String>>(_normalizeTags(input.tags)),
+          note: Value<String>(input.note.trim()),
+          visits: Value<int>(nextVisits),
+          lastVisitedAt: Value<DateTime?>(nextLastVisited),
+          updatedAt: Value<DateTime>(timestamp),
+          updatedBy: const Value<String>('我 · 刚刚编辑'),
+        ),
+      );
+
+      // Soft-delete existing links not in `colIds`, then upsert active links.
+      await (_db.update(_db.shopCollections)
+            ..where(($ShopCollectionsTable sc) => sc.shopId.equals(shopId)))
+          .write(
+        ShopCollectionsCompanion(
+          updatedAt: Value<DateTime>(timestamp),
+          deletedAt: Value<DateTime?>(timestamp),
+        ),
+      );
+      for (final String colId in colIds) {
+        await _db.into(_db.shopCollections).insert(
+              ShopCollectionsCompanion.insert(
+                shopId: shopId,
+                collectionId: colId,
+                updatedAt: timestamp,
+                deletedAt: const Value<DateTime?>(null),
+              ),
+              mode: InsertMode.insertOrReplace,
+            );
+      }
+
+      await (_db.delete(_db.shopPhotos)
+            ..where(($ShopPhotosTable p) => p.shopId.equals(shopId)))
+          .go();
+      for (int i = 0; i < input.photoUris.length; i++) {
+        await _db.into(_db.shopPhotos).insert(
+              ShopPhotosCompanion.insert(
+                id: _uuid.v4(),
+                shopId: shopId,
+                uri: input.photoUris[i],
+                sortOrder: Value<int>(i),
+                createdAt: timestamp,
+              ),
+            );
+      }
+    });
+  }
+
+  @override
+  Future<void> deleteShop(String shopId, {DateTime? now}) async {
+    final DateTime timestamp = now ?? DateTime.now();
+    await (_db.update(_db.shops)..where(($ShopsTable s) => s.id.equals(shopId)))
+        .write(
+      ShopsCompanion(
+        deletedAt: Value<DateTime?>(timestamp),
+        updatedAt: Value<DateTime>(timestamp),
+      ),
+    );
+  }
+
+  @override
+  Future<void> copyShopToCollections(
+    String shopId,
+    List<String> targetCollectionIds, {
+    DateTime? now,
+  }) async {
+    if (targetCollectionIds.isEmpty) return;
+    final DateTime timestamp = now ?? DateTime.now();
+
+    await _db.transaction(() async {
+      final Shop? existing = await (_db.select(_db.shops)
+            ..where(($ShopsTable s) => s.id.equals(shopId)))
+          .getSingleOrNull();
+      if (existing == null || existing.deletedAt != null) return;
+
+      for (final String colId in targetCollectionIds.toSet()) {
+        await _db.into(_db.shopCollections).insert(
+              ShopCollectionsCompanion.insert(
+                shopId: shopId,
+                collectionId: colId,
+                updatedAt: timestamp,
+                deletedAt: const Value<DateTime?>(null),
+              ),
+              mode: InsertMode.insertOrReplace,
+            );
+      }
+
+      await (_db.update(_db.shops)..where(($ShopsTable s) => s.id.equals(shopId)))
+          .write(
+        ShopsCompanion(
+          updatedAt: Value<DateTime>(timestamp),
+        ),
+      );
+    });
+  }
+
+  @override
+  Future<ShopAggregate?> findDuplicateInCollections({
+    required String name,
+    String? poiId,
+    required List<String> collectionIds,
+  }) async {
+    final String cleanedName = name.trim().toLowerCase();
+    final String? cleanedPoiId =
+        (poiId == null || poiId.trim().isEmpty) ? null : poiId.trim();
+    if (cleanedName.isEmpty && cleanedPoiId == null) return null;
+
+    final Set<String> scopeCols = collectionIds.isEmpty
+        ? <String>{'col-private'}
+        : collectionIds.toSet();
+    final List<ShopAggregate> all = await watchAllShops().first;
+    for (final ShopAggregate agg in all) {
+      final bool inTargetCollection = agg.collections.any(
+        (TasteCollection col) => scopeCols.contains(col.id),
+      );
+      if (!inTargetCollection) continue;
+
+      final bool poiMatched = cleanedPoiId != null &&
+          agg.shop.poiId != null &&
+          agg.shop.poiId!.trim() == cleanedPoiId;
+      final bool nameMatched =
+          cleanedName.isNotEmpty &&
+          agg.shop.name.trim().toLowerCase() == cleanedName;
+      if (poiMatched || nameMatched) {
+        return agg;
+      }
+    }
+    return null;
+  }
+
+  @override
   Future<void> incrementCheckin(
     String shopId, {
     String? logNote,
+    List<String> addedMustOrder = const <String>[],
+    List<String> addedAvoid = const <String>[],
     DateTime? now,
   }) async {
     final DateTime timestamp = now ?? DateTime.now();
@@ -244,9 +442,14 @@ class DriftShopRepository implements ShopRepository {
           .getSingleOrNull();
       if (existing == null) return;
 
+      final List<String> nextMust = _mergeUnique(existing.mustOrder, addedMustOrder);
+      final List<String> nextAvoid = _mergeUnique(existing.avoid, addedAvoid);
+
       await (_db.update(_db.shops)..where(($ShopsTable s) => s.id.equals(shopId)))
           .write(
         ShopsCompanion(
+          mustOrder: Value<List<String>>(nextMust),
+          avoid: Value<List<String>>(nextAvoid),
           visits: Value<int>(existing.visits + 1),
           lastVisitedAt: Value<DateTime?>(timestamp),
           updatedAt: Value<DateTime>(timestamp),
@@ -275,6 +478,8 @@ class DriftShopRepository implements ShopRepository {
     String shopId, {
     required ShopStatus targetStatus,
     String? logNote,
+    List<String> addedMustOrder = const <String>[],
+    List<String> addedAvoid = const <String>[],
     DateTime? now,
   }) async {
     final DateTime timestamp = now ?? DateTime.now();
@@ -284,10 +489,15 @@ class DriftShopRepository implements ShopRepository {
           .getSingleOrNull();
       if (existing == null) return;
 
+      final List<String> nextMust = _mergeUnique(existing.mustOrder, addedMustOrder);
+      final List<String> nextAvoid = _mergeUnique(existing.avoid, addedAvoid);
+
       await (_db.update(_db.shops)..where(($ShopsTable s) => s.id.equals(shopId)))
           .write(
         ShopsCompanion(
           status: Value<ShopStatus>(targetStatus),
+          mustOrder: Value<List<String>>(nextMust),
+          avoid: Value<List<String>>(nextAvoid),
           visits: Value<int>(existing.visits == 0 ? 1 : existing.visits + 1),
           lastVisitedAt: Value<DateTime?>(timestamp),
           updatedAt: Value<DateTime>(timestamp),
@@ -309,6 +519,19 @@ class DriftShopRepository implements ShopRepository {
             ),
           );
     });
+  }
+
+  static List<String> _mergeUnique(List<String> base, List<String> additions) {
+    if (additions.isEmpty) return base;
+    final Set<String> seen = <String>{...base};
+    final List<String> result = <String>[...base];
+    for (final String item in additions) {
+      final String cleaned = item.trim();
+      if (cleaned.isNotEmpty && seen.add(cleaned)) {
+        result.add(cleaned);
+      }
+    }
+    return result;
   }
 
   @override
@@ -368,5 +591,16 @@ class DriftShopRepository implements ShopRepository {
           ),
         );
     return id;
+  }
+
+  List<String> _normalizeTags(List<String> raw) {
+    final List<String> result = <String>[];
+    for (final String item in raw) {
+      final String trimmed = item.trim();
+      if (trimmed.isNotEmpty && !result.contains(trimmed)) {
+        result.add(trimmed);
+      }
+    }
+    return result;
   }
 }

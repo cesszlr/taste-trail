@@ -6,8 +6,8 @@ class TasteCard extends StatelessWidget {
   const TasteCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(13),
-    this.borderRadius = 15,
+    this.padding = const EdgeInsets.all(TasteTrailSpacing.md),
+    this.borderRadius = TasteTrailSpacing.radiusMd,
     this.highlighted = false,
     this.dashed = false,
     this.backgroundColor,

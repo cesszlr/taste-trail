@@ -26,19 +26,42 @@ class DecayBar extends StatelessWidget {
         children: <Widget>[
           Text(
             '想吃清单 · 未打卡',
-            style: TextStyle(fontSize: 11, color: c.textMuted),
+            style: TextStyle(fontSize: 12, color: c.textMuted),
           ),
           Text(
             days == 0 ? '今天种草' : '$days天前种草',
-            style: TasteTrailTypography.mono(color: c.textMuted, fontSize: 11),
+            style: TasteTrailTypography.mono(color: c.textMuted, fontSize: 12),
+          ),
+        ],
+      );
+    }
+
+    final Color activeColor =
+        status == ShopStatus.mustRevisit ? c.brandPrimary : c.brandSecondary;
+    final Color labelColor =
+        status == ShopStatus.mustRevisit ? c.brandTextOnTint : c.brandSecondary;
+
+    if (days == 0) {
+      return Row(
+        children: <Widget>[
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: activeColor,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            '今天刚去',
+            style: TasteTrailTypography.mono(color: labelColor, fontSize: 12),
           ),
         ],
       );
     }
 
     final double progress = (days / 70.0).clamp(0.0, 1.0);
-    final Color activeColor =
-        status == ShopStatus.mustRevisit ? c.brandPrimary : c.brandSecondary;
 
     return Row(
       children: <Widget>[
@@ -53,10 +76,13 @@ class DecayBar extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: TasteTrailSpacing.sm),
         Text(
-          days == 0 ? '今天刚去' : '${days}d未去',
-          style: TasteTrailTypography.mono(color: activeColor, fontSize: 11),
+          '${days}d未去',
+          style: TasteTrailTypography.mono(
+            color: labelColor,
+            fontSize: 12,
+          ),
         ),
       ],
     );

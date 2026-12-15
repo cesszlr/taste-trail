@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +15,7 @@ import '../../../core/widgets/widgets.dart';
 import '../../library/data/shop_repository_provider.dart';
 import '../../library/domain/shop_aggregate.dart';
 import '../domain/decision_engine.dart';
+import 'decide_preset_provider.dart';
 
 class DecideScreen extends ConsumerStatefulWidget {
   const DecideScreen({super.key});
@@ -29,18 +34,62 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
   ];
 
   final TextEditingController _queryController = TextEditingController();
+  final Random _random = Random();
   final Set<String> _activeChips = <String>{'热乎', '不辣', '¥60内'};
+
   String? _selectedCollectionId;
   DecisionQuery? _llmParsedQuery;
   String? _llmNotice;
   bool _parsing = false;
   bool _previewZeroMatch = false;
   int _pickedIdx = 0;
+  bool _isDrawing = false;
+  bool _blindBoxLocked = false;
+  Timer? _drawTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    final DecidePreset? initialPreset =
+        ref.read(decidePresetControllerProvider);
+    if (initialPreset != null) {
+      _applyPreset(initialPreset);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ref.read(decidePresetControllerProvider.notifier).clear();
+        }
+      });
+    }
+  }
 
   @override
   void dispose() {
+    _drawTimer?.cancel();
     _queryController.dispose();
     super.dispose();
+  }
+
+  void _applyPreset(DecidePreset preset) {
+    _previewZeroMatch = false;
+    _llmParsedQuery = null;
+    _llmNotice = null;
+    _blindBoxLocked = false;
+    _pickedIdx = 0;
+
+    if (preset.clearCollection) {
+      _selectedCollectionId = null;
+    } else if (preset.collectionId != null) {
+      _selectedCollectionId = preset.collectionId;
+    }
+
+    if (preset.chips.isNotEmpty) {
+      _activeChips
+        ..clear()
+        ..addAll(preset.chips);
+    }
+    if (preset.queryText != null) {
+      _queryController.text = preset.queryText!;
+    }
   }
 
   Future<void> _runLlmParse() async {
@@ -50,6 +99,7 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
       _parsing = true;
       _llmNotice = null;
       _previewZeroMatch = false;
+      _blindBoxLocked = false;
     });
     try {
       final DecisionQuery parsed = await ref
@@ -59,6 +109,9 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
       setState(() {
         _llmParsedQuery = parsed;
         _pickedIdx = 0;
+        if (parsed.usedLocalFallback) {
+          _llmNotice = '已按本地规则筛选';
+        }
       });
     } on IntentParseException catch (e) {
       if (!mounted) return;
@@ -68,8 +121,68 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
     }
   }
 
+  void _spinBlindBox(int candidateCount) {
+    if (candidateCount <= 0 || _isDrawing) return;
+    _drawTimer?.cancel();
+
+    if (candidateCount == 1) {
+      setState(() {
+        _pickedIdx = 0;
+        _blindBoxLocked = true;
+      });
+      return;
+    }
+
+    final int current = _pickedIdx % candidateCount;
+    int target = _random.nextInt(candidateCount);
+    if (target == current) {
+      target = (current + 1 + _random.nextInt(candidateCount - 1)) %
+          candidateCount;
+    }
+
+    int tick = 0;
+    const int totalTicks = 4;
+    setState(() {
+      _isDrawing = true;
+      _blindBoxLocked = false;
+    });
+
+    _drawTimer = Timer.periodic(const Duration(milliseconds: 70), (Timer timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      tick++;
+      if (tick >= totalTicks) {
+        timer.cancel();
+        setState(() {
+          _pickedIdx = target;
+          _isDrawing = false;
+          _blindBoxLocked = true;
+        });
+      } else {
+        setState(() {
+          _pickedIdx = (_pickedIdx + 1) % candidateCount;
+        });
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen<DecidePreset?>(decidePresetControllerProvider, (
+      DecidePreset? prev,
+      DecidePreset? next,
+    ) {
+      if (next == null) return;
+      setState(() => _applyPreset(next));
+      Future<void>.microtask(() {
+        if (mounted) {
+          ref.read(decidePresetControllerProvider.notifier).clear();
+        }
+      });
+    });
+
     final TasteTrailColors c = context.ttColors;
     final List<ShopAggregate> shops =
         ref.watch(allShopsProvider).value ?? const <ShopAggregate>[];
@@ -99,7 +212,12 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
       backgroundColor: c.bgCanvas,
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+          padding: const EdgeInsets.fromLTRB(
+            TasteTrailSpacing.lg,
+            TasteTrailSpacing.md,
+            TasteTrailSpacing.lg,
+            TasteTrailSpacing.xxl,
+          ),
           children: <Widget>[
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -108,24 +226,26 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
                   '今天吃什么',
                   style: TasteTrailTypography.serif(
                     color: c.textPrimary,
-                    fontSize: 21,
+                    fontSize: 24,
                   ),
                 ),
-                TasteChip(
-                  label: _previewZeroMatch ? '切回熟店召回' : '预览 0 匹配兜底',
-                  selected: _previewZeroMatch,
-                  fontSize: 11,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
+                if (kDebugMode)
+                  TasteChip(
+                    label: _previewZeroMatch ? '切回熟店召回' : '预览 0 匹配兜底',
+                    selected: _previewZeroMatch,
+                    fontSize: 12,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    onTap: () => setState(() {
+                      _previewZeroMatch = !_previewZeroMatch;
+                      _blindBoxLocked = false;
+                    }),
                   ),
-                  onTap: () => setState(
-                    () => _previewZeroMatch = !_previewZeroMatch,
-                  ),
-                ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: TasteTrailSpacing.sm),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -133,7 +253,10 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
                   _ScopePill(
                     label: '全部集合',
                     active: _selectedCollectionId == null,
-                    onTap: () => setState(() => _selectedCollectionId = null),
+                    onTap: () => setState(() {
+                      _selectedCollectionId = null;
+                      _blindBoxLocked = false;
+                    }),
                   ),
                   ...collections.map(
                     (TasteCollection col) => Padding(
@@ -141,18 +264,20 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
                       child: _ScopePill(
                         label: col.name,
                         active: _selectedCollectionId == col.id,
-                        onTap: () =>
-                            setState(() => _selectedCollectionId = col.id),
+                        onTap: () => setState(() {
+                          _selectedCollectionId = col.id;
+                          _blindBoxLocked = false;
+                        }),
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 11),
+            const SizedBox(height: TasteTrailSpacing.md),
             TasteCard(
-              padding: const EdgeInsets.all(11),
-              borderRadius: 14,
+              padding: const EdgeInsets.all(TasteTrailSpacing.md),
+              borderRadius: TasteTrailSpacing.radiusMd,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
@@ -160,46 +285,49 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
                     children: <Widget>[
                       Expanded(
                         child: TasteTextField(
+                          key: const Key('decide_query_input'),
                           controller: _queryController,
                           hintText: '想吃点热乎的、不辣、人均 60 以内',
                           onSubmitted: (_) => _runLlmParse(),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: TasteTrailSpacing.sm),
                       TasteButton(
+                        key: const Key('decide_parse_button'),
                         label: _parsing ? '解析中' : '解析',
-                        height: 36,
-                        borderRadius: 9,
-                        fontSize: 12,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        height: 40,
+                        borderRadius: TasteTrailSpacing.radiusSm,
+                        fontSize: 13,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
                         onTap: _parsing ? null : _runLlmParse,
                       ),
                     ],
                   ),
                   if (_llmNotice != null) ...<Widget>[
-                    const SizedBox(height: 6),
+                    const SizedBox(height: TasteTrailSpacing.sm),
                     Text(
                       _llmNotice!,
-                      style: TextStyle(fontSize: 11, color: c.brandSecondary),
+                      style: TextStyle(fontSize: 12, color: c.brandSecondary),
                     ),
                   ],
-                  const SizedBox(height: 8),
+                  const SizedBox(height: TasteTrailSpacing.sm),
                   Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
+                    spacing: TasteTrailSpacing.sm,
+                    runSpacing: TasteTrailSpacing.sm,
                     children: _quickChips.map((String tag) {
                       final bool active = _activeChips.contains(tag);
                       return TasteChip(
                         label: tag,
                         selected: active,
-                        fontSize: 11,
+                        fontSize: 12,
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 4,
+                          horizontal: 10,
+                          vertical: 6,
                         ),
                         onTap: () {
                           setState(() {
                             _previewZeroMatch = false;
+                            _blindBoxLocked = false;
                             if (active) {
                               _activeChips.remove(tag);
                             } else {
@@ -214,51 +342,82 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: TasteTrailSpacing.md),
             if (selected != null) ...<Widget>[
               TasteCard(
                 highlighted: true,
-                borderRadius: 16,
-                padding: const EdgeInsets.all(13),
+                borderRadius: TasteTrailSpacing.radiusLg,
+                padding: const EdgeInsets.all(TasteTrailSpacing.md),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: <Widget>[
-                        Text(
-                          '熟店召回 · ${candidates.length} 选 1 对比',
-                          style: TasteTrailTypography.serif(
-                            color: c.brandPrimary,
-                            fontSize: 15,
+                        Expanded(
+                          child: Wrap(
+                            spacing: TasteTrailSpacing.sm,
+                            runSpacing: TasteTrailSpacing.xs,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: <Widget>[
+                              Text(
+                                '熟店召回 · ${candidates.length} 选 1 对比',
+                                style: TasteTrailTypography.serif(
+                                  color: c.brandPrimary,
+                                  fontSize: 16,
+                                ),
+                              ),
+                              if (_blindBoxLocked)
+                                const TasteChip(
+                                  label: '盲盒已锁定',
+                                  tone: TasteChipTone.softTint,
+                                  fontSize: 12,
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
+                        const SizedBox(width: TasteTrailSpacing.sm),
                         Text(
                           selected.tier == DecisionTier.tier2RelaxedRecall
-                              ? 'Tier 2'
-                              : 'Tier 1–2',
-                          style: TasteTrailTypography.mono(
+                              ? '弹性放宽'
+                              : '熟店优先',
+                          style: TextStyle(
                             color: c.textMuted,
-                            fontSize: 10,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 9),
+                    const SizedBox(height: TasteTrailSpacing.sm),
                     Row(
                       children: List<Widget>.generate(candidates.length, (int i) {
                         final DecisionCandidate item = candidates[i];
                         final bool active = i == _pickedIdx % candidates.length;
                         return Expanded(
                           child: Padding(
-                            padding: EdgeInsets.only(left: i == 0 ? 0 : 6),
+                            padding: EdgeInsets.only(
+                              left: i == 0 ? 0 : TasteTrailSpacing.sm,
+                            ),
                             child: GestureDetector(
-                              onTap: () => setState(() => _pickedIdx = i),
-                              child: Container(
-                                padding: const EdgeInsets.all(7),
+                              onTap: () => setState(() {
+                                _pickedIdx = i;
+                                _blindBoxLocked = false;
+                              }),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 140),
+                                padding: const EdgeInsets.all(
+                                  TasteTrailSpacing.sm,
+                                ),
                                 decoration: BoxDecoration(
                                   color: active ? c.brandTint : c.bgElevated,
-                                  borderRadius: BorderRadius.circular(10),
+                                  borderRadius: BorderRadius.circular(
+                                    TasteTrailSpacing.radiusSm,
+                                  ),
                                   border: Border.all(
                                     color: active
                                         ? c.brandPrimary
@@ -274,9 +433,9 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
                                       overflow: TextOverflow.ellipsis,
                                       style: TasteTrailTypography.serif(
                                         color: active
-                                            ? c.brandPrimary
+                                            ? c.brandTextOnTint
                                             : c.textPrimary,
-                                        fontSize: 12,
+                                        fontSize: 13,
                                       ),
                                     ),
                                     const SizedBox(height: 2),
@@ -284,7 +443,7 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
                                       '¥${item.aggregate.shop.price ?? '-'} · ${item.aggregate.daysSinceAnchor()}d',
                                       style: TasteTrailTypography.mono(
                                         color: c.textSecondary,
-                                        fontSize: 10,
+                                        fontSize: 12,
                                       ),
                                     ),
                                   ],
@@ -297,24 +456,26 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
                     ),
                     if (selected.tier == DecisionTier.tier2RelaxedRecall &&
                         selected.reason.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: 9),
+                      const SizedBox(height: TasteTrailSpacing.sm),
                       Container(
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 5,
+                          horizontal: TasteTrailSpacing.md,
+                          vertical: TasteTrailSpacing.sm,
                         ),
                         decoration: BoxDecoration(
                           color: c.bgElevated,
-                          borderRadius: BorderRadius.circular(7),
+                          borderRadius: BorderRadius.circular(
+                            TasteTrailSpacing.radiusSm,
+                          ),
                         ),
                         child: Text(
                           selected.reason,
-                          style: TextStyle(fontSize: 11, color: c.brandSecondary),
+                          style: TextStyle(fontSize: 12, color: c.brandSecondary),
                         ),
                       ),
                     ],
-                    const SizedBox(height: 10),
+                    const SizedBox(height: TasteTrailSpacing.md),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
@@ -323,9 +484,9 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
                           fallbackName: selected.aggregate.shop.name,
                           category: selected.aggregate.shop.category,
                           size: 80,
-                          borderRadius: 10,
+                          borderRadius: TasteTrailSpacing.radiusMd,
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: TasteTrailSpacing.md),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -334,10 +495,10 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
                                 selected.aggregate.shop.name,
                                 style: TasteTrailTypography.serif(
                                   color: c.textPrimary,
-                                  fontSize: 16,
+                                  fontSize: 17,
                                 ),
                               ),
-                              const SizedBox(height: 2),
+                              const SizedBox(height: TasteTrailSpacing.xs),
                               Text(
                                 <String>[
                                   if (selected.aggregate.shop.area.isNotEmpty)
@@ -347,18 +508,18 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
                                   '${selected.aggregate.daysSinceAnchor()}天未去',
                                 ].join(' · '),
                                 style: TasteTrailTypography.mono(
-                                  color: c.brandPrimary,
-                                  fontSize: 11,
+                                  color: c.brandTextOnTint,
+                                  fontSize: 12,
                                 ),
                               ),
                               if (selected.aggregate.shop.note.isNotEmpty) ...<Widget>[
-                                const SizedBox(height: 4),
+                                const SizedBox(height: TasteTrailSpacing.xs),
                                 Text(
                                   '“${selected.aggregate.shop.note}”',
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: 13,
                                     color: c.textSecondary,
                                     height: 1.4,
                                   ),
@@ -369,13 +530,13 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: TasteTrailSpacing.md),
                     DishBoardPair(
                       mustOrder: selected.aggregate.shop.mustOrder,
                       avoid: selected.aggregate.shop.avoid,
                       maxItems: 2,
                     ),
-                    const SizedBox(height: 11),
+                    const SizedBox(height: TasteTrailSpacing.md),
                     Row(
                       children: <Widget>[
                         Expanded(
@@ -386,13 +547,14 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: TasteTrailSpacing.sm),
                         TasteButton(
-                          label: '盲盒再抽',
+                          key: const Key('blind_box_draw_button'),
+                          label: _isDrawing ? '抽签中…' : '盲盒抽签',
                           variant: TasteButtonVariant.tinted,
-                          onTap: () => setState(
-                            () => _pickedIdx = (_pickedIdx + 1) % candidates.length,
-                          ),
+                          onTap: _isDrawing
+                              ? null
+                              : () => _spinBlindBox(candidates.length),
                         ),
                       ],
                     ),
@@ -401,56 +563,56 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
               ),
             ] else ...<Widget>[
               TasteCard(
-                padding: const EdgeInsets.all(15),
-                borderRadius: 16,
+                padding: const EdgeInsets.all(TasteTrailSpacing.lg),
+                borderRadius: TasteTrailSpacing.radiusLg,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      'Tier 4 · 历史库暂无匹配，为你提供外部探索',
+                      '记忆库暂无匹配 · 为你推荐外部探索',
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: c.brandPrimary,
+                        color: c.brandTextOnTint,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: TasteTrailSpacing.sm),
                     Text(
                       '试试周边${result.suggestedDirections.join(' / ')}',
                       style: TasteTrailTypography.serif(
                         color: c.textPrimary,
-                        fontSize: 17,
+                        fontSize: 18,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: TasteTrailSpacing.sm),
                     Text(
                       '你的记忆库与想吃清单里暂时没有符合条件的店铺。可以先去外部地图探新店，吃完回到味迹 3 秒入库。',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 13,
                         color: c.textSecondary,
                         height: 1.5,
                       ),
                     ),
-                    const SizedBox(height: 13),
+                    const SizedBox(height: TasteTrailSpacing.md),
                     Row(
                       children: <Widget>[
                         Expanded(
                           child: TasteButton(
                             label: '去高德搜附近',
-                            fontSize: 12,
-                            height: 38,
+                            fontSize: 13,
+                            height: 40,
                             onTap: () => ExternalMapLauncher.openAmapSearch(
                               result.suggestedDirections.first,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: TasteTrailSpacing.sm),
                         Expanded(
                           child: TasteButton(
                             label: '去大众点评搜',
                             variant: TasteButtonVariant.subtle,
-                            fontSize: 12,
-                            height: 38,
+                            fontSize: 13,
+                            height: 40,
                             onTap: () => ExternalMapLauncher.openDianpingSearch(
                               result.suggestedDirections.first,
                             ),
@@ -458,23 +620,25 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 11),
+                    const SizedBox(height: TasteTrailSpacing.md),
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 9,
+                        horizontal: TasteTrailSpacing.md,
+                        vertical: TasteTrailSpacing.sm,
                       ),
                       decoration: BoxDecoration(
                         color: c.brandTint,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(
+                          TasteTrailSpacing.radiusSm,
+                        ),
                       ),
                       child: Text(
                         '探店回来后，顶部将自动提醒「刚探了新店？顺手记进味迹」',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: c.brandPrimary,
+                          color: c.brandTextOnTint,
                         ),
                       ),
                     ),
@@ -483,13 +647,13 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
               ),
             ],
             if (result.wishlistMatches.isNotEmpty) ...<Widget>[
-              const SizedBox(height: 11),
+              const SizedBox(height: TasteTrailSpacing.md),
               TasteCard(
                 dashed: true,
-                borderRadius: 13,
+                borderRadius: TasteTrailSpacing.radiusMd,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 13,
-                  vertical: 11,
+                  horizontal: TasteTrailSpacing.md,
+                  vertical: TasteTrailSpacing.md,
                 ),
                 onTap: () => context.push(
                   '/shop/${result.wishlistMatches.first.aggregate.shop.id}',
@@ -502,19 +666,27 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           Text(
-                            'Tier 3 · 想吃清单新店补充',
+                            '想吃清单新店补充',
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: c.brandPrimary,
+                              color: c.brandTextOnTint,
+                            ),
+                          ),
+                          const SizedBox(height: TasteTrailSpacing.xs),
+                          Text(
+                            result.wishlistMatches.first.aggregate.shop.name,
+                            style: TasteTrailTypography.serif(
+                              color: c.textPrimary,
+                              fontSize: 15,
                             ),
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '${result.wishlistMatches.first.aggregate.shop.name}（${result.wishlistMatches.first.aggregate.shop.category} / ¥${result.wishlistMatches.first.aggregate.shop.price ?? '-'}）',
-                            style: TasteTrailTypography.serif(
-                              color: c.textPrimary,
-                              fontSize: 14,
+                            '${result.wishlistMatches.first.aggregate.shop.category} · ¥${result.wishlistMatches.first.aggregate.shop.price ?? '-'}',
+                            style: TasteTrailTypography.mono(
+                              color: c.textSecondary,
+                              fontSize: 12,
                             ),
                           ),
                         ],
@@ -523,7 +695,7 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
                     Text(
                       '去看看',
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: c.brandSecondary,
                       ),
@@ -557,7 +729,7 @@ class _ScopePill extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
           color: active ? c.brandTint : Colors.transparent,
           borderRadius: BorderRadius.circular(999),
@@ -566,9 +738,9 @@ class _ScopePill extends StatelessWidget {
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: active ? c.brandPrimary : c.textMuted,
+            color: active ? c.brandTextOnTint : c.textMuted,
           ),
         ),
       ),

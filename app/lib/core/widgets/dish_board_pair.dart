@@ -11,6 +11,8 @@ class DishBoardPair extends StatelessWidget {
     this.maxItems,
     this.onAddMustOrder,
     this.inlineAddChild,
+    this.onAddAvoid,
+    this.inlineAvoidAddChild,
   });
 
   final List<String> mustOrder;
@@ -18,6 +20,8 @@ class DishBoardPair extends StatelessWidget {
   final int? maxItems;
   final VoidCallback? onAddMustOrder;
   final Widget? inlineAddChild;
+  final VoidCallback? onAddAvoid;
+  final Widget? inlineAvoidAddChild;
 
   @override
   Widget build(BuildContext context) {
@@ -33,54 +37,74 @@ class DishBoardPair extends StatelessWidget {
         children: <Widget>[
           Expanded(
             child: Container(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(TasteTrailSpacing.md),
               decoration: BoxDecoration(
                 color: c.brandTint,
-                borderRadius: BorderRadius.circular(11),
+                borderRadius: BorderRadius.circular(TasteTrailSpacing.radiusMd),
+                border: Border.all(
+                  color: c.brandPrimary.withValues(alpha: 0.2),
+                  width: 1,
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: <Widget>[
                       Text(
                         '红榜必点',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: c.brandPrimary,
+                          color: c.brandTextOnTint,
                         ),
                       ),
                       if (onAddMustOrder != null)
                         GestureDetector(
                           onTap: onAddMustOrder,
                           behavior: HitTestBehavior.opaque,
-                          child: Text(
-                            '+ 补菜',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: c.brandPrimary,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: 44,
+                              minHeight: 32,
+                            ),
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 4,
+                                ),
+                                child: Text(
+                                  '+ 补菜',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: c.brandTextOnTint,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),
                     ],
                   ),
-                  const SizedBox(height: 5),
+                  const SizedBox(height: 2),
                   if (visibleMust.isEmpty)
                     Text(
                       '暂未填写',
-                      style: TextStyle(fontSize: 12, color: c.textMuted),
+                      style: TextStyle(fontSize: 13, color: c.textMuted),
                     )
                   else
                     ...visibleMust.map(
                       (String dish) => Padding(
-                        padding: const EdgeInsets.only(bottom: 3),
+                        padding: const EdgeInsets.only(bottom: 4),
                         child: Text(
                           dish,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 13,
                             color: c.textPrimary,
                             fontWeight: FontWeight.w500,
                             height: 1.35,
@@ -89,46 +113,81 @@ class DishBoardPair extends StatelessWidget {
                       ),
                     ),
                   if (inlineAddChild != null) ...<Widget>[
-                    const SizedBox(height: 6),
+                    const SizedBox(height: TasteTrailSpacing.sm),
                     inlineAddChild!,
                   ],
                 ],
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: TasteTrailSpacing.sm),
           Expanded(
             child: Container(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(TasteTrailSpacing.md),
               decoration: BoxDecoration(
                 color: c.bgElevated,
-                borderRadius: BorderRadius.circular(11),
+                borderRadius: BorderRadius.circular(TasteTrailSpacing.radiusMd),
+                border: Border.all(color: c.borderSubtle, width: 1),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(
-                    '黑榜避雷',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: c.textMuted,
-                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: <Widget>[
+                      Text(
+                        '黑榜避雷',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: c.textMuted,
+                        ),
+                      ),
+                      if (onAddAvoid != null)
+                        GestureDetector(
+                          onTap: onAddAvoid,
+                          behavior: HitTestBehavior.opaque,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: 44,
+                              minHeight: 32,
+                            ),
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 4,
+                                ),
+                                child: Text(
+                                  '+ 补菜',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: c.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                  const SizedBox(height: 5),
+                  const SizedBox(height: 2),
                   if (visibleAvoid.isEmpty)
                     Text(
                       '暂无避雷菜',
-                      style: TextStyle(fontSize: 12, color: c.textMuted),
+                      style: TextStyle(fontSize: 13, color: c.textMuted),
                     )
                   else
                     ...visibleAvoid.map(
                       (String dish) => Padding(
-                        padding: const EdgeInsets.only(bottom: 3),
+                        padding: const EdgeInsets.only(bottom: 4),
                         child: Text(
                           dish,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 13,
                             color: c.textSecondary,
                             decoration: TextDecoration.lineThrough,
                             decorationColor: c.textMuted,
@@ -137,6 +196,10 @@ class DishBoardPair extends StatelessWidget {
                         ),
                       ),
                     ),
+                  if (inlineAvoidAddChild != null) ...<Widget>[
+                    const SizedBox(height: 6),
+                    inlineAvoidAddChild!,
+                  ],
                 ],
               ),
             ),

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,72 +21,61 @@ class MineScreen extends ConsumerWidget {
     final TextEditingController nameController = TextEditingController();
     bool isWiki = true;
 
-    await showDialog<void>(
+    await showTasteDialog<void>(
       context: context,
-      builder: (BuildContext ctx) {
-        final TasteTrailColors c = ctx.ttColors;
-        return StatefulBuilder(
-          builder: (BuildContext dialogCtx, StateSetter setLocalState) {
-            return AlertDialog(
-              backgroundColor: c.bgSurface,
-              title: Text(
-                '新建集合',
-                style: TasteTrailTypography.serif(
-                  color: c.textPrimary,
-                  fontSize: 17,
-                ),
+      title: '新建集合',
+      contentBuilder: (BuildContext dialogCtx) => StatefulBuilder(
+        builder: (BuildContext ctx, StateSetter setLocalState) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              TasteTextField(
+                controller: nameController,
+                hintText: '例如：周末咖啡地图',
               ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
+              const SizedBox(height: TasteTrailSpacing.md),
+              Row(
                 children: <Widget>[
-                  TasteTextField(
-                    controller: nameController,
-                    hintText: '例如：周末咖啡地图',
+                  Expanded(
+                    child: TasteChip(
+                      label: '共享饭局',
+                      selected: isWiki,
+                      onTap: () => setLocalState(() => isWiki = true),
+                    ),
                   ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: TasteChip(
-                          label: '协同 Wiki（可邀请）',
-                          selected: isWiki,
-                          onTap: () => setLocalState(() => isWiki = true),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TasteChip(
-                          label: '个人私藏',
-                          selected: !isWiki,
-                          onTap: () => setLocalState(() => isWiki = false),
-                        ),
-                      ),
-                    ],
+                  const SizedBox(width: TasteTrailSpacing.sm),
+                  Expanded(
+                    child: TasteChip(
+                      label: '个人私藏',
+                      selected: !isWiki,
+                      onTap: () => setLocalState(() => isWiki = false),
+                    ),
                   ),
                 ],
               ),
-              actions: <Widget>[
-                TextButton(
-                  onPressed: () => Navigator.of(dialogCtx).pop(),
-                  child: Text('取消', style: TextStyle(color: c.textMuted)),
-                ),
-                TasteButton(
-                  label: '创建',
-                  height: 34,
-                  onTap: () async {
-                    final String name = nameController.text.trim();
-                    if (name.isEmpty) return;
-                    await ref
-                        .read(shopRepositoryProvider)
-                        .createCollection(name: name, isWiki: isWiki);
-                    if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
-                  },
-                ),
-              ],
-            );
+            ],
+          );
+        },
+      ),
+      actionsBuilder: (BuildContext dialogCtx) => <Widget>[
+        TasteDialogCancelButton(onTap: () => Navigator.of(dialogCtx).pop()),
+        const SizedBox(width: TasteTrailSpacing.sm),
+        TasteButton(
+          label: '创建',
+          height: 40,
+          borderRadius: TasteTrailSpacing.radiusSm,
+          fontSize: 13,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          onTap: () async {
+            final String name = nameController.text.trim();
+            if (name.isEmpty) return;
+            await ref
+                .read(shopRepositoryProvider)
+                .createCollection(name: name, isWiki: isWiki);
+            if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
           },
-        );
-      },
+        ),
+      ],
     );
     nameController.dispose();
   }
@@ -116,25 +106,33 @@ class MineScreen extends ConsumerWidget {
       backgroundColor: c.bgCanvas,
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          padding: const EdgeInsets.fromLTRB(
+            TasteTrailSpacing.lg,
+            TasteTrailSpacing.md,
+            TasteTrailSpacing.lg,
+            TasteTrailSpacing.xxl,
+          ),
           children: <Widget>[
             Row(
               children: <Widget>[
                 Container(
-                  width: 46,
-                  height: 46,
-                  padding: const EdgeInsets.all(4),
+                  width: 48,
+                  height: 48,
                   decoration: BoxDecoration(
                     color: c.bgSurface,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(
+                      TasteTrailSpacing.radiusMd,
+                    ),
                     border: Border.all(color: c.borderSubtle),
                   ),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Image.asset(c.iconAsset, fit: BoxFit.contain),
+                    borderRadius: BorderRadius.circular(
+                      TasteTrailSpacing.radiusMd - 1,
+                    ),
+                    child: Image.asset(c.iconAsset, fit: BoxFit.cover),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: TasteTrailSpacing.md),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
@@ -142,7 +140,7 @@ class MineScreen extends ConsumerWidget {
                       '我的味迹',
                       style: TasteTrailTypography.serif(
                         color: c.textPrimary,
-                        fontSize: 20,
+                        fontSize: 24,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -154,31 +152,31 @@ class MineScreen extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 15),
+            const SizedBox(height: TasteTrailSpacing.lg),
             Row(
               children: <Widget>[
                 Expanded(child: _StatCard(label: '必二刷', value: '$mustCount')),
-                const SizedBox(width: 8),
+                const SizedBox(width: TasteTrailSpacing.sm),
                 Expanded(child: _StatCard(label: '想吃清单', value: '$wishCount')),
-                const SizedBox(width: 8),
+                const SizedBox(width: TasteTrailSpacing.sm),
                 Expanded(child: _StatCard(label: '共享集合', value: '$wikiCount')),
               ],
             ),
-            const SizedBox(height: 13),
+            const SizedBox(height: TasteTrailSpacing.md),
             TasteCard(
-              padding: const EdgeInsets.all(13),
+              padding: const EdgeInsets.all(TasteTrailSpacing.md),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    '外观主题（实时联动双版品牌规范）',
+                    '外观主题',
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 14,
                       fontWeight: FontWeight.w700,
                       color: c.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 9),
+                  const SizedBox(height: TasteTrailSpacing.sm),
                   Row(
                     children: <Widget>[
                       _ThemeOption(
@@ -188,7 +186,7 @@ class MineScreen extends ConsumerWidget {
                             .read(appThemeModeProvider.notifier)
                             .setMode(ThemeMode.light),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: TasteTrailSpacing.sm),
                       _ThemeOption(
                         label: '暗色模式',
                         active: themeMode == ThemeMode.dark,
@@ -196,7 +194,7 @@ class MineScreen extends ConsumerWidget {
                             .read(appThemeModeProvider.notifier)
                             .setMode(ThemeMode.dark),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: TasteTrailSpacing.sm),
                       _ThemeOption(
                         label: '跟随系统',
                         active: themeMode == ThemeMode.system,
@@ -209,9 +207,9 @@ class MineScreen extends ConsumerWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 13),
+            const SizedBox(height: TasteTrailSpacing.md),
             TasteCard(
-              padding: const EdgeInsets.all(13),
+              padding: const EdgeInsets.all(TasteTrailSpacing.md),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
@@ -221,7 +219,7 @@ class MineScreen extends ConsumerWidget {
                       Text(
                         '我的集合与协同 Wiki',
                         style: TextStyle(
-                          fontSize: 13,
+                          fontSize: 14,
                           fontWeight: FontWeight.w700,
                           color: c.textPrimary,
                         ),
@@ -229,18 +227,33 @@ class MineScreen extends ConsumerWidget {
                       GestureDetector(
                         onTap: () => _showCreateCollectionDialog(context, ref),
                         behavior: HitTestBehavior.opaque,
-                        child: Text(
-                          '+ 新建集合',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: c.brandPrimary,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minWidth: 44,
+                            minHeight: 40,
+                          ),
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 6,
+                              ),
+                              child: Text(
+                                '+ 新建集合',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: c.brandTextOnTint,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: TasteTrailSpacing.sm),
                   ...collections.map((TasteCollection col) {
                     final int shopCount = shops
                         .where(
@@ -250,15 +263,16 @@ class MineScreen extends ConsumerWidget {
                         )
                         .length;
                     return Padding(
-                      padding: const EdgeInsets.only(bottom: 9),
+                      padding: const EdgeInsets.only(
+                        bottom: TasteTrailSpacing.sm,
+                      ),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
+                        padding: const EdgeInsets.all(TasteTrailSpacing.md),
                         decoration: BoxDecoration(
                           color: c.bgElevated,
-                          borderRadius: BorderRadius.circular(11),
+                          borderRadius: BorderRadius.circular(
+                            TasteTrailSpacing.radiusMd,
+                          ),
                         ),
                         child: Column(
                           children: <Widget>[
@@ -269,7 +283,7 @@ class MineScreen extends ConsumerWidget {
                                   col.name,
                                   style: TasteTrailTypography.serif(
                                     color: c.textPrimary,
-                                    fontSize: 14,
+                                    fontSize: 15,
                                   ),
                                 ),
                                 Text(
@@ -277,24 +291,26 @@ class MineScreen extends ConsumerWidget {
                                       ? '${col.members.length}人协同 Wiki'
                                       : '个人私藏',
                                   style: TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                     color: col.isWiki
-                                        ? c.brandPrimary
+                                        ? c.brandTextOnTint
                                         : c.textMuted,
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: TasteTrailSpacing.xs),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: <Widget>[
-                                Text(
-                                  '共 $shopCount 家店 · 成员：${col.members.join('、')}',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: c.textSecondary,
+                                Expanded(
+                                  child: Text(
+                                    '共 $shopCount 家店 · 成员：${col.members.join('、')}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: c.textSecondary,
+                                    ),
                                   ),
                                 ),
                                 if (col.inviteCode != null &&
@@ -317,12 +333,19 @@ class MineScreen extends ConsumerWidget {
                                         );
                                       }
                                     },
-                                    child: Text(
-                                      '邀请好友',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                        color: c.brandPrimary,
+                                    behavior: HitTestBehavior.opaque,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 4,
+                                        vertical: 6,
+                                      ),
+                                      child: Text(
+                                        '邀请好友',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: c.brandTextOnTint,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -336,35 +359,37 @@ class MineScreen extends ConsumerWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 13),
-            TasteCard(
-              padding: const EdgeInsets.all(13),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    '工程架构接入状态（--dart-define）',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: c.textPrimary,
+            if (kDebugMode) ...<Widget>[
+              const SizedBox(height: TasteTrailSpacing.md),
+              TasteCard(
+                padding: const EdgeInsets.all(TasteTrailSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      '工程架构接入状态（--dart-define）',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: c.textPrimary,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  _EnvRow(
-                    label: '高德 Web POI 服务',
-                    configured: AppEnv.hasAmapKey,
-                    hint: 'AMAP_WEB_KEY',
-                  ),
-                  const SizedBox(height: 6),
-                  _EnvRow(
-                    label: '云端 LLM 意图解析 (${AppEnv.llmModel})',
-                    configured: AppEnv.hasLlmKey,
-                    hint: 'LLM_API_KEY / LLM_BASE_URL',
-                  ),
-                ],
+                    const SizedBox(height: TasteTrailSpacing.sm),
+                    _EnvRow(
+                      label: '高德 Web POI 服务',
+                      configured: AppEnv.hasAmapKey,
+                      hint: 'AMAP_WEB_KEY',
+                    ),
+                    const SizedBox(height: TasteTrailSpacing.xs),
+                    _EnvRow(
+                      label: '云端 LLM 意图解析 (${AppEnv.llmModel})',
+                      configured: AppEnv.hasLlmKey,
+                      hint: 'LLM_API_KEY / LLM_BASE_URL',
+                    ),
+                  ],
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),
@@ -382,22 +407,22 @@ class _StatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final TasteTrailColors c = context.ttColors;
     return TasteCard(
-      borderRadius: 13,
-      padding: const EdgeInsets.symmetric(vertical: 11),
+      borderRadius: TasteTrailSpacing.radiusMd,
+      padding: const EdgeInsets.symmetric(vertical: TasteTrailSpacing.md),
       child: Column(
         children: <Widget>[
           Text(
             value,
             style: TasteTrailTypography.mono(
               color: c.brandPrimary,
-              fontSize: 20,
+              fontSize: 22,
               fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: 3),
+          const SizedBox(height: TasteTrailSpacing.xs),
           Text(
             label,
-            style: TextStyle(fontSize: 11, color: c.textSecondary),
+            style: TextStyle(fontSize: 12, color: c.textSecondary),
           ),
         ],
       ),

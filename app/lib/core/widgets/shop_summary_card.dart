@@ -7,6 +7,7 @@ import '../theme/taste_trail_theme.dart';
 import 'decay_bar.dart';
 import 'status_stamp.dart';
 import 'taste_card.dart';
+import 'taste_chip.dart';
 import 'taste_shop_thumbnail.dart';
 
 /// High-density shop memory card matching `preview-light.png` & `preview-dark.png`.
@@ -28,7 +29,7 @@ class ShopSummaryCard extends StatelessWidget {
 
     return TasteCard(
       onTap: onTap,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(TasteTrailSpacing.md),
       child: Column(
         children: <Widget>[
           Row(
@@ -39,9 +40,9 @@ class ShopSummaryCard extends StatelessWidget {
                 fallbackName: shop.name,
                 category: shop.category,
                 size: 72,
-                borderRadius: 11,
+                borderRadius: TasteTrailSpacing.radiusMd,
               ),
-              const SizedBox(width: 11),
+              const SizedBox(width: TasteTrailSpacing.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -55,15 +56,15 @@ class ShopSummaryCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TasteTrailTypography.serif(
                               color: c.textPrimary,
-                              fontSize: 16,
+                              fontSize: 17,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: TasteTrailSpacing.sm),
                         StatusStamp(status: shop.status, compact: true),
                       ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: TasteTrailSpacing.xs),
                     Text(
                       <String>[
                         if (shop.area.isNotEmpty) shop.area,
@@ -73,19 +74,50 @@ class ShopSummaryCard extends StatelessWidget {
                       ].join(' · '),
                       style: TasteTrailTypography.mono(
                         color: c.textSecondary,
-                        fontSize: 11,
+                        fontSize: 12,
                       ),
                     ),
                     if (shop.note.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: 5),
+                      const SizedBox(height: TasteTrailSpacing.xs),
                       Text(
                         '“${shop.note}”',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 13,
                           color: c.textSecondary,
+                          height: 1.35,
                         ),
+                      ),
+                    ],
+                    if (shop.tags.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: TasteTrailSpacing.xs),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: <Widget>[
+                          ...shop.tags.take(3).map(
+                            (String tag) => TasteChip(
+                              label: tag,
+                              tone: TasteChipTone.softTint,
+                              fontSize: 10,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 3,
+                              ),
+                            ),
+                          ),
+                          if (shop.tags.length > 3)
+                            TasteChip(
+                              label: '+${shop.tags.length - 3}',
+                              tone: TasteChipTone.tinted,
+                              fontSize: 10,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 3,
+                              ),
+                            ),
+                        ],
                       ),
                     ],
                   ],
@@ -94,12 +126,12 @@ class ShopSummaryCard extends StatelessWidget {
             ],
           ),
           if (shop.status != ShopStatus.avoided) ...<Widget>[
-            const SizedBox(height: 9),
+            const SizedBox(height: TasteTrailSpacing.sm),
             DecayBar(status: shop.status, days: daysAgo),
           ],
-          const SizedBox(height: 8),
+          const SizedBox(height: TasteTrailSpacing.sm),
           Divider(height: 1, color: c.borderSubtle),
-          const SizedBox(height: 8),
+          const SizedBox(height: TasteTrailSpacing.sm),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: <Widget>[
@@ -109,18 +141,18 @@ class ShopSummaryCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: c.brandPrimary,
+                    color: c.brandTextOnTint,
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: TasteTrailSpacing.sm),
               Text(
                 shop.avoid.isNotEmpty
                     ? '避雷：${shop.avoid.first.split('（').first}'
                     : shop.updatedBy.split(' · ').first,
-                style: TextStyle(fontSize: 11, color: c.textMuted),
+                style: TextStyle(fontSize: 12, color: c.textMuted),
               ),
             ],
           ),

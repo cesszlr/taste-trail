@@ -10,6 +10,10 @@
 		<string>味迹</string>
 		<key>NSLocationWhenInUseUsageDescription</key>
 		<string>味迹需要获取您的位置信息，以便在「+ 记一家」时自动匹配附近餐馆并支持地图标点。</string>
+		<key>NSCameraUsageDescription</key>
+		<string>味迹需要访问相机，以便在记店时拍摄菜品与门头照片。</string>
+		<key>NSPhotoLibraryUsageDescription</key>
+		<string>味迹需要访问相册，以便选择菜品与门头照片作为店铺记忆档案。</string>
 		<key>LSApplicationQueriesSchemes</key>
 		<array>
 			<string>iosamap</string>

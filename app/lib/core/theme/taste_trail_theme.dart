@@ -16,6 +16,7 @@ class TasteTrailColors extends ThemeExtension<TasteTrailColors> {
     required this.brandCta,
     required this.brandSecondary,
     required this.brandTint,
+    required this.brandTextOnTint,
     required this.scrim,
   });
 
@@ -31,6 +32,7 @@ class TasteTrailColors extends ThemeExtension<TasteTrailColors> {
   final Color brandCta;
   final Color brandSecondary;
   final Color brandTint;
+  final Color brandTextOnTint;
   final Color scrim;
 
   static const TasteTrailColors light = TasteTrailColors(
@@ -41,11 +43,12 @@ class TasteTrailColors extends ThemeExtension<TasteTrailColors> {
     borderSubtle: Color(0xFFE8DDD0),
     textPrimary: Color(0xFF3D2314),
     textSecondary: Color(0xFF7A5C48),
-    textMuted: Color(0xFFB09B89),
+    textMuted: Color(0xFF856F5E),
     brandPrimary: Color(0xFFD96B27),
     brandCta: Color(0xFFD96B27),
     brandSecondary: Color(0xFF7A4424),
     brandTint: Color(0xFFFBECE1),
+    brandTextOnTint: Color(0xFFB85318),
     scrim: Color(0x663D2314),
   );
 
@@ -57,11 +60,12 @@ class TasteTrailColors extends ThemeExtension<TasteTrailColors> {
     borderSubtle: Color(0xFF2E2E33),
     textPrimary: Color(0xFFF2EAE1),
     textSecondary: Color(0xFFA39A91),
-    textMuted: Color(0xFF6E6862),
+    textMuted: Color(0xFF948D85),
     brandPrimary: Color(0xFFE5B869),
     brandCta: Color(0xFFD95D24),
     brandSecondary: Color(0xFFC69749),
     brandTint: Color(0xFF2E251B),
+    brandTextOnTint: Color(0xFFE5B869),
     scrim: Color(0x99000000),
   );
 
@@ -95,6 +99,7 @@ class TasteTrailColors extends ThemeExtension<TasteTrailColors> {
     Color? brandCta,
     Color? brandSecondary,
     Color? brandTint,
+    Color? brandTextOnTint,
     Color? scrim,
   }) {
     return TasteTrailColors(
@@ -110,6 +115,7 @@ class TasteTrailColors extends ThemeExtension<TasteTrailColors> {
       brandCta: brandCta ?? this.brandCta,
       brandSecondary: brandSecondary ?? this.brandSecondary,
       brandTint: brandTint ?? this.brandTint,
+      brandTextOnTint: brandTextOnTint ?? this.brandTextOnTint,
       scrim: scrim ?? this.scrim,
     );
   }
@@ -130,6 +136,7 @@ class TasteTrailColors extends ThemeExtension<TasteTrailColors> {
       brandCta: Color.lerp(brandCta, other.brandCta, t)!,
       brandSecondary: Color.lerp(brandSecondary, other.brandSecondary, t)!,
       brandTint: Color.lerp(brandTint, other.brandTint, t)!,
+      brandTextOnTint: Color.lerp(brandTextOnTint, other.brandTextOnTint, t)!,
       scrim: Color.lerp(scrim, other.scrim, t)!,
     );
   }
@@ -138,6 +145,23 @@ class TasteTrailColors extends ThemeExtension<TasteTrailColors> {
 extension TasteTrailThemeContext on BuildContext {
   TasteTrailColors get ttColors =>
       Theme.of(this).extension<TasteTrailColors>() ?? TasteTrailColors.light;
+}
+
+/// Strict 4pt/8pt spatial & corner-radius scale for TasteTrail UI.
+class TasteTrailSpacing {
+  TasteTrailSpacing._();
+
+  static const double xs = 4;
+  static const double sm = 8;
+  static const double md = 12;
+  static const double lg = 16;
+  static const double xl = 20;
+  static const double xxl = 24;
+
+  static const double radiusSm = 8;
+  static const double radiusMd = 12;
+  static const double radiusLg = 16;
+  static const double radiusSheet = 24;
 }
 
 class TasteTrailTypography {
@@ -160,6 +184,8 @@ class TasteTrailTypography {
   static const List<String> monoFallback = <String>[
     'SF Mono',
     'Menlo',
+    ...sansFallback,
+    'NotoSerifSC',
     'monospace',
   ];
 
@@ -184,7 +210,7 @@ class TasteTrailTypography {
 
   static TextStyle mono({
     required Color color,
-    double fontSize = 11,
+    double fontSize = 12,
     FontWeight fontWeight = FontWeight.w500,
     double? height,
   }) {
