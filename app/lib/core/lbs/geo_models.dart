@@ -1,5 +1,13 @@
 import 'dart:math' as math;
 
+/// Runtime location permission and service availability status.
+enum LocationAccessStatus {
+  granted,
+  serviceDisabled,
+  denied,
+  deniedForever,
+}
+
 /// Coordinate pair explicitly normalized to GCJ-02 (AMap standard in China).
 class GcjPoint {
   const GcjPoint(this.latitude, this.longitude);

@@ -1,9 +1,20 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
+
+/// Raised when the OS denies camera or photo library access.
+class PhotoPermissionDeniedException implements Exception {
+  const PhotoPermissionDeniedException(this.sourceLabel);
+
+  final String sourceLabel;
+
+  @override
+  String toString() => 'PhotoPermissionDeniedException($sourceLabel)';
+}
 
 /// Abstraction for picking and persisting shop photos locally.
 abstract interface class PhotoStorageService {
@@ -23,40 +34,59 @@ class LocalPhotoStorageService implements PhotoStorageService {
 
   @override
   Future<String?> pickFromCamera() async {
-    final XFile? file = await _picker.pickImage(
-      source: ImageSource.camera,
-      maxWidth: 1600,
-      imageQuality: 85,
-    );
-    if (file == null) return null;
-    return _persistFile(file);
+    try {
+      final XFile? file = await _picker.pickImage(
+        source: ImageSource.camera,
+        maxWidth: 1600,
+        imageQuality: 85,
+      );
+      if (file == null) return null;
+      return await _persistFile(file);
+    } on PlatformException catch (e) {
+      if (_isPermissionError(e)) {
+        throw const PhotoPermissionDeniedException('相机');
+      }
+      return null;
+    }
   }
 
   @override
   Future<List<String>> pickFromGallery({int maxCount = 3}) async {
     if (maxCount <= 0) return const <String>[];
-    if (maxCount == 1) {
-      final XFile? single = await _picker.pickImage(
-        source: ImageSource.gallery,
+    try {
+      if (maxCount == 1) {
+        final XFile? single = await _picker.pickImage(
+          source: ImageSource.gallery,
+          maxWidth: 1600,
+          imageQuality: 85,
+        );
+        if (single == null) return const <String>[];
+        return <String>[await _persistFile(single)];
+      }
+
+      final List<XFile> picked = await _picker.pickMultiImage(
         maxWidth: 1600,
         imageQuality: 85,
+        limit: maxCount,
       );
-      if (single == null) return const <String>[];
-      return <String>[await _persistFile(single)];
-    }
+      if (picked.isEmpty) return const <String>[];
 
-    final List<XFile> picked = await _picker.pickMultiImage(
-      maxWidth: 1600,
-      imageQuality: 85,
-      limit: maxCount,
-    );
-    if (picked.isEmpty) return const <String>[];
-
-    final List<String> paths = <String>[];
-    for (final XFile file in picked.take(maxCount)) {
-      paths.add(await _persistFile(file));
+      final List<String> paths = <String>[];
+      for (final XFile file in picked.take(maxCount)) {
+        paths.add(await _persistFile(file));
+      }
+      return paths;
+    } on PlatformException catch (e) {
+      if (_isPermissionError(e)) {
+        throw const PhotoPermissionDeniedException('相册');
+      }
+      return const <String>[];
     }
-    return paths;
+  }
+
+  static bool _isPermissionError(PlatformException e) {
+    final String code = e.code.toLowerCase();
+    return code.contains('denied') || code.contains('permission');
   }
 
   Future<String> _persistFile(XFile source) async {

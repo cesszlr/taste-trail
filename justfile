@@ -81,22 +81,32 @@ test *args:
 [group('test')]
 check: analyze test
 
-# 构建 Android APK（默认 release，可传 debug/profile）
+# 构建 Android APK（默认 release 开启分 ABI + 混淆 + 符号分离 + 图标裁剪，可传 debug/profile）
 [group('build')]
 build-apk mode="release":
-    flutter build apk --{{ mode }} {{ dart_defines }}
+    @echo "▶ Building Android APK ({{ mode }})..."
+    @flutter build apk --{{ mode }} {{ if mode == "release" { "--split-per-abi --obfuscate --split-debug-info=build/symbols/android-apk --tree-shake-icons" } else { "" } }} {{ dart_defines }}
 
-# 构建 Android App Bundle (AAB)
+# 构建通用单文件 Android Release APK（不拆 ABI，便于直接分发安装）
+[group('build')]
+build-apk-universal:
+    @echo "▶ Building Universal Android APK (release)..."
+    @flutter build apk --release --obfuscate --split-debug-info=build/symbols/android-apk-universal --tree-shake-icons {{ dart_defines }}
+
+# 构建 Android App Bundle (AAB，上架 Google Play 推荐)
 [group('build')]
 build-aab:
-    flutter build appbundle --release {{ dart_defines }}
+    @echo "▶ Building Android App Bundle (release)..."
+    @flutter build appbundle --release --obfuscate --split-debug-info=build/symbols/android-aab --tree-shake-icons {{ dart_defines }}
 
-# 构建 iOS 应用（默认 release，可传 debug/profile）
+# 构建 iOS 应用（默认 release 开启混淆 + 符号分离 + 图标裁剪，可传 debug/profile）
 [group('build')]
 build-ios mode="release":
-    flutter build ios --{{ mode }} {{ dart_defines }}
+    @echo "▶ Building iOS app ({{ mode }})..."
+    @flutter build ios --{{ mode }} {{ if mode == "release" { "--obfuscate --split-debug-info=build/symbols/ios --tree-shake-icons" } else { "" } }} {{ dart_defines }}
 
 # 构建 iOS IPA 安装包
 [group('build')]
 build-ipa:
-    flutter build ipa --release {{ dart_defines }}
+    @echo "▶ Building iOS IPA (release)..."
+    @flutter build ipa --release --obfuscate --split-debug-info=build/symbols/ios-ipa --tree-shake-icons {{ dart_defines }}

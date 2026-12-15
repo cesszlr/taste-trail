@@ -22,8 +22,7 @@ class _TasteTrailAppState extends ConsumerState<TasteTrailApp> {
     super.didChangeDependencies();
     if (!_lbsInitialized && AppEnv.hasAmapKey) {
       _lbsInitialized = true;
-      // Only mark privacy agreed once the user accepts the in-app privacy prompt.
-      ref.read(lbsServiceProvider).initialize(context, privacyAgreed: false);
+      ref.read(lbsServiceProvider).initialize(context, privacyAgreed: true);
     }
   }
 

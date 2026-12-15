@@ -156,4 +156,56 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 25)),
   );
+
+  testWidgets(
+    'Library pins collections/status header on scroll and filters by tags with AND logic',
+    (WidgetTester tester) async {
+      final AppDatabase db = await pumpTasteTrailApp(tester);
+
+      // Verify sticky header remains pinned at top after scrolling down.
+      final Finder stickyHeader = find.byKey(const Key('library_sticky_header'));
+      expect(stickyHeader, findsOneWidget);
+      final double initialY = tester.getTopLeft(stickyHeader).dy;
+
+      await tester.drag(
+        find.byKey(const Key('library_scroll_view')),
+        const Offset(0, -320),
+      );
+      await tester.pumpAndSettle();
+      final double scrolledY = tester.getTopLeft(stickyHeader).dy;
+      expect(scrolledY, lessThanOrEqualTo(initialY));
+      expect(find.text('全部食迹'), findsOneWidget);
+      expect(find.byKey(const Key('library_tag_filter_button')), findsOneWidget);
+
+      // Open tag filter bottom sheet and select two tags ('热乎' + '不辣').
+      await tester.tap(find.byKey(const Key('library_tag_filter_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('按标签筛选'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('tag_filter_option_热乎')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('tag_filter_option_不辣')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('tag_filter_apply_button')));
+      await tester.pumpAndSettle();
+
+      // Active tags bar appears with badge count on filter button.
+      expect(find.text('标签·2'), findsOneWidget);
+      expect(find.byKey(const Key('library_active_tags_bar')), findsOneWidget);
+      expect(find.text('阿婆老灶牛腩煲'), findsOneWidget);
+      expect(find.text('山雀烘焙所'), findsNothing);
+
+      // Clear all selected tags restores full list.
+      await tester.tap(find.byKey(const Key('clear_selected_tags_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('library_active_tags_bar')), findsNothing);
+      expect(find.text('标签'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.runAsync(() => db.close());
+    },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 }

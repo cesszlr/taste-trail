@@ -17,11 +17,27 @@ import 'package:taste_trail/features/log_entry/data/quick_tags_provider.dart';
 import 'package:taste_trail/features/log_entry/presentation/quick_log_sheet.dart';
 
 class _NoopLbsService implements LbsService {
+  _NoopLbsService({
+    this.accessStatus = LocationAccessStatus.granted,
+  });
+
+  final LocationAccessStatus accessStatus;
+  bool openedSettings = false;
+
   @override
   void initialize(BuildContext context, {required bool privacyAgreed}) {}
 
   @override
   Future<GcjPoint?> getCurrentPosition() async => null;
+
+  @override
+  Future<LocationAccessStatus> getLocationAccessStatus() async => accessStatus;
+
+  @override
+  Future<bool> openLocationSettings() async {
+    openedSettings = true;
+    return true;
+  }
 
   @override
   Future<List<NearbyPoi>> searchAroundPois(
@@ -39,6 +55,9 @@ class _NoopLbsService implements LbsService {
 }
 
 class _FakePoiLbsService implements LbsService {
+  int aroundKeywordCalls = 0;
+  int keywordFallbackCalls = 0;
+
   @override
   void initialize(BuildContext context, {required bool privacyAgreed}) {}
 
@@ -47,49 +66,90 @@ class _FakePoiLbsService implements LbsService {
       const GcjPoint(31.22352, 121.44581);
 
   @override
+  Future<LocationAccessStatus> getLocationAccessStatus() async =>
+      LocationAccessStatus.granted;
+
+  @override
+  Future<bool> openLocationSettings() async => true;
+
+  @override
   Future<List<NearbyPoi>> searchAroundPois(
     GcjPoint center, {
     String? keyword,
     int radiusMeters = 300,
-  }) async => const <NearbyPoi>[
-    NearbyPoi(
-      id: 'poi-1',
-      name: '静安老面馆',
-      point: GcjPoint(31.2236, 121.4459),
-      address: '愚园路88号',
-      businessArea: '静安寺',
-      category: '本帮面馆',
-      price: 36,
-      distanceMeters: 42,
-    ),
-    NearbyPoi(
-      id: 'poi-2',
-      name: '阿婆老灶牛腩煲',
-      point: GcjPoint(31.22352, 121.44581),
-      address: '愚园路68号',
-      businessArea: '静安寺',
-      category: '粤菜砂锅',
-      price: 58,
-      distanceMeters: 68,
-    ),
-  ];
+  }) async {
+    if (keyword != null && keyword.isNotEmpty) {
+      aroundKeywordCalls++;
+      if (keyword.contains('复兴')) {
+        return const <NearbyPoi>[];
+      }
+      return const <NearbyPoi>[
+        NearbyPoi(
+          id: 'poi-around-kw-1',
+          name: '老盛昌汤包馆',
+          point: GcjPoint(31.224, 121.446),
+          address: '南京西路1200号',
+          businessArea: '静安寺',
+          category: '本帮面馆',
+          price: 28,
+          distanceMeters: 180,
+        ),
+      ];
+    }
+    return const <NearbyPoi>[
+      NearbyPoi(
+        id: 'poi-1',
+        name: '静安老面馆',
+        point: GcjPoint(31.2236, 121.4459),
+        address: '愚园路88号',
+        businessArea: '静安寺',
+        category: '本帮面馆',
+        price: 36,
+        distanceMeters: 42,
+      ),
+      NearbyPoi(
+        id: 'poi-2',
+        name: '阿婆老灶牛腩煲',
+        point: GcjPoint(31.22352, 121.44581),
+        address: '愚园路68号',
+        businessArea: '静安寺',
+        category: '粤菜砂锅',
+        price: 58,
+        distanceMeters: 68,
+      ),
+    ];
+  }
 
   @override
   Future<List<NearbyPoi>> searchKeywordPois(
     String keyword, {
     GcjPoint? center,
     String? city,
-  }) async => const <NearbyPoi>[
-    NearbyPoi(
-      id: 'poi-search-1',
-      name: '复兴砂锅粥',
-      point: GcjPoint(31.215, 121.451),
-      address: '复兴中路100号',
-      businessArea: '淮海中路',
-      category: '粤菜砂锅',
-      price: 52,
-    ),
-  ];
+  }) async {
+    keywordFallbackCalls++;
+    return const <NearbyPoi>[
+      NearbyPoi(
+        id: 'poi-search-1',
+        name: '复兴砂锅粥',
+        point: GcjPoint(31.215, 121.451),
+        address: '复兴中路100号',
+        businessArea: '淮海中路',
+        category: '粤菜砂锅',
+        price: 52,
+        distanceMeters: 1520,
+      ),
+    ];
+  }
+}
+
+class _DeniedPhotoStorageService implements PhotoStorageService {
+  @override
+  Future<String?> pickFromCamera() async =>
+      throw const PhotoPermissionDeniedException('相机');
+
+  @override
+  Future<List<String>> pickFromGallery({int maxCount = 3}) async =>
+      throw const PhotoPermissionDeniedException('相册');
 }
 
 class _FakePhotoStorageService implements PhotoStorageService {
@@ -369,9 +429,8 @@ void main() {
         await tester.tap(find.text('打开记一家'));
         await tester.pumpAndSettle();
 
-        // Nearby POI auto-filled & candidate chip switching works.
-        expect(find.text('静安老面馆 · 42m'), findsOneWidget);
-        expect(find.text('阿婆老灶牛腩煲 · 68m'), findsOneWidget);
+        // Nearby POI auto-filled into shop name input.
+        expect(find.text('静安老面馆'), findsOneWidget);
 
         // Expand optional fields and pick photos from camera and gallery, verify cover badge & remove.
         final Finder toggleOptional = find.byKey(
@@ -387,9 +446,15 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('封面'), findsOneWidget);
 
-        // Switch POI to an existing shop in col-private ('阿婆老灶牛腩煲') and trigger duplicate dialog.
-        await tester.ensureVisible(find.text('阿婆老灶牛腩煲 · 68m'));
-        await tester.tap(find.text('阿婆老灶牛腩煲 · 68m'));
+        // Clear shop name to show nearby POI suggestions, switch to existing shop ('阿婆老灶牛腩煲'), and trigger duplicate dialog.
+        await tester.ensureVisible(
+          find.byKey(const Key('clear_shop_name_button')),
+        );
+        await tester.tap(find.byKey(const Key('clear_shop_name_button')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('poi_suggestion_list')), findsOneWidget);
+        expect(find.text('阿婆老灶牛腩煲'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('poi_suggestion_item_1')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('quick_log_save_button')));
         await tester.pumpAndSettle();
@@ -521,6 +586,148 @@ void main() {
           (ShopAggregate s) => s.shop.name == '深夜面摊',
         );
         expect(saved.shop.tags, <String>['热乎', '一人食', '深夜食堂', '停车方便']);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.runAsync(() => db.close());
+      },
+      timeout: const Timeout(Duration(seconds: 20)),
+    );
+
+    testWidgets(
+      'auto-suggests nearby POIs on typing, falls back to keyword search, and unbinds POI on rename',
+      (WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final _FakePoiLbsService fakeLbs = _FakePoiLbsService();
+        late AppDatabase db;
+        await tester.runAsync(() async {
+          db = AppDatabase(NativeDatabase.memory());
+          await db.seedIfEmpty();
+        });
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(db),
+              lbsServiceProvider.overrideWithValue(fakeLbs),
+            ],
+            child: MaterialApp(
+              theme: TasteTrailTheme.light(),
+              home: const Scaffold(body: QuickLogSheet()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Manual search button is removed.
+        expect(find.byKey(const Key('poi_search_button')), findsNothing);
+
+        // Type keyword -> after 350ms debounce, nearby POI list pops up.
+        await tester.enterText(find.byKey(const Key('shop_name_input')), '汤包');
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
+
+        expect(fakeLbs.aroundKeywordCalls, 1);
+        expect(find.byKey(const Key('poi_suggestion_list')), findsOneWidget);
+        expect(find.text('老盛昌汤包馆'), findsOneWidget);
+        expect(find.text('180m'), findsOneWidget);
+
+        // Selecting a suggestion fills name & collapses list.
+        await tester.tap(find.byKey(const Key('poi_suggestion_item_0')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('poi_suggestion_list')), findsNothing);
+
+        // Typing keyword with no nearby hit falls back to keyword search.
+        await tester.enterText(find.byKey(const Key('shop_name_input')), '复兴');
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
+        expect(fakeLbs.keywordFallbackCalls, 1);
+        expect(find.text('复兴砂锅粥'), findsOneWidget);
+        expect(find.text('1.5km'), findsOneWidget);
+
+        // Select fallback POI, then manually rename -> unbinds POI coordinates.
+        await tester.tap(find.byKey(const Key('poi_suggestion_item_0')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('shop_name_input')),
+          '自定义街边小摊',
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.tap(find.byKey(const Key('quick_log_save_button')));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pumpAndSettle();
+
+        late List<ShopAggregate> allShops;
+        await tester.runAsync(() async {
+          allShops = await DriftShopRepository(db).watchAllShops().first;
+        });
+        final ShopAggregate saved = allShops.firstWhere(
+          (ShopAggregate s) => s.shop.name == '自定义街边小摊',
+        );
+        expect(saved.shop.poiId, isNull);
+        expect(saved.shop.latitude, isNull);
+        expect(saved.shop.longitude, isNull);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.runAsync(() => db.close());
+      },
+      timeout: const Timeout(Duration(seconds: 20)),
+    );
+
+    testWidgets(
+      'shows non-blocking location permission banner and handles denied photo permission gracefully',
+      (WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final _NoopLbsService deniedLbs = _NoopLbsService(
+          accessStatus: LocationAccessStatus.deniedForever,
+        );
+        late AppDatabase db;
+        await tester.runAsync(() async {
+          db = AppDatabase(NativeDatabase.memory());
+          await db.seedIfEmpty();
+        });
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(db),
+              lbsServiceProvider.overrideWithValue(deniedLbs),
+              photoStorageServiceProvider.overrideWithValue(
+                _DeniedPhotoStorageService(),
+              ),
+            ],
+            child: MaterialApp(
+              theme: TasteTrailTheme.light(),
+              home: const Scaffold(body: QuickLogSheet()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('location_permission_banner')),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const Key('location_permission_action')));
+        await tester.pumpAndSettle();
+        expect(deniedLbs.openedSettings, isTrue);
+
+        // Expand optional section and trigger camera permission denial.
+        await tester.ensureVisible(
+          find.byKey(const Key('toggle_optional_fields_button')),
+        );
+        await tester.tap(
+          find.byKey(const Key('toggle_optional_fields_button')),
+        );
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(const Key('photo_camera_button')));
+        await tester.tap(find.byKey(const Key('photo_camera_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('未获得相机权限，请在系统设置中开启'), findsOneWidget);
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump(const Duration(milliseconds: 100));

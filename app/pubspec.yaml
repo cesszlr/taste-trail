@@ -76,7 +76,8 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/branding/
+    - assets/branding/icon-dark.jpeg
+    - assets/branding/icon-light.jpeg
     - assets/seed/
 
   fonts:

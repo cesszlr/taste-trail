@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -49,9 +51,12 @@ class QuickLogSheet extends ConsumerStatefulWidget {
   ConsumerState<QuickLogSheet> createState() => _QuickLogSheetState();
 }
 
-class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
+class _QuickLogSheetState extends ConsumerState<QuickLogSheet>
+    with WidgetsBindingObserver {
   static const int _maxPhotos = 3;
   static const int _quickTagPreviewCount = 5;
+  static const int _maxPoiSuggestions = 5;
+  static const Duration _poiSearchDebounce = Duration(milliseconds: 350);
   static const List<ShopStatus> _statusOrder = <ShopStatus>[
     ShopStatus.mustRevisit,
     ShopStatus.casual,
@@ -60,6 +65,7 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
   ];
 
   final TextEditingController _nameController = TextEditingController();
+  final FocusNode _nameFocusNode = FocusNode();
   final TextEditingController _areaController = TextEditingController();
   final TextEditingController _newCategoryController = TextEditingController();
   final FocusNode _newCategoryFocusNode = FocusNode();
@@ -87,21 +93,30 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
   late Set<String> _selectedCollectionIds;
 
   List<NearbyPoi> _nearbyPois = const <NearbyPoi>[];
+  List<NearbyPoi> _initialNearbyPois = const <NearbyPoi>[];
   NearbyPoi? _matchedPoi;
+  String? _boundPoiName;
   GcjPoint? _currentPoint;
+  LocationAccessStatus? _locationAccessStatus;
   double? _latitude;
   double? _longitude;
   String? _poiId;
   String? _address;
   String? _poiNotice;
+  Timer? _poiDebounceTimer;
+  int _poiSearchSeq = 0;
 
   bool _locating = false;
+  bool _waitingSettingsReturn = false;
   bool _searchingPoi = false;
+  bool _showPoiSuggestions = false;
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _nameFocusNode.addListener(_onNameFocusChanged);
     final List<String> initialCategories = ref.read(quickCategoriesProvider);
     _category = initialCategories.isNotEmpty ? initialCategories.first : '';
     _selectedCollectionIds = <String>{
@@ -113,6 +128,18 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
       _applyShopToForm(widget.editingShop!);
     } else {
       _tryLocateNearby();
+    }
+  }
+
+  void _onNameFocusChanged() {
+    if (!mounted) return;
+    if (_nameFocusNode.hasFocus &&
+        _nameController.text.trim().isEmpty &&
+        _initialNearbyPois.isNotEmpty) {
+      setState(() {
+        _nearbyPois = _initialNearbyPois;
+        _showPoiSuggestions = true;
+      });
     }
   }
 
@@ -146,10 +173,29 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
     _poiId = shop.poiId;
     _address = shop.address;
     _matchedPoi = null;
+    _boundPoiName =
+        (shop.poiId != null || shop.latitude != null || shop.longitude != null)
+            ? shop.name
+            : null;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        _waitingSettingsReturn &&
+        mounted &&
+        widget.editingShop == null) {
+      _waitingSettingsReturn = false;
+      _tryLocateNearby();
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _poiDebounceTimer?.cancel();
+    _nameFocusNode.removeListener(_onNameFocusChanged);
+    _nameFocusNode.dispose();
     _nameController.dispose();
     _areaController.dispose();
     _newCategoryController.dispose();
@@ -170,16 +216,32 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
     if (!mounted) return;
     _currentPoint = point;
     if (point != null) {
+      _locationAccessStatus = LocationAccessStatus.granted;
       final List<NearbyPoi> pois = await lbs.searchAroundPois(
         point,
         radiusMeters: 200,
       );
       if (mounted && pois.isNotEmpty) {
+        final List<NearbyPoi> topPois =
+            pois.take(_maxPoiSuggestions).toList(growable: false);
         setState(() {
-          _nearbyPois = pois.take(8).toList(growable: false);
+          _initialNearbyPois = topPois;
           if (_nameController.text.trim().isEmpty) {
-            _selectPoi(_nearbyPois.first, overwriteName: true);
+            _nearbyPois = topPois;
+            _selectPoi(topPois.first, overwriteName: true);
+            _showPoiSuggestions = false;
           }
+        });
+      }
+      final String typedKeyword = _nameController.text.trim();
+      if (mounted && typedKeyword.isNotEmpty && _matchedPoi == null) {
+        _autoSearchPois(typedKeyword);
+      }
+    } else {
+      final LocationAccessStatus status = await lbs.getLocationAccessStatus();
+      if (mounted) {
+        setState(() {
+          _locationAccessStatus = status;
         });
       }
     }
@@ -188,33 +250,171 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
     }
   }
 
-  Future<void> _searchPoisByKeyword() async {
-    final String keyword = _nameController.text.trim();
-    if (keyword.isEmpty || _searchingPoi) return;
+  void _onNameChanged(String raw) {
+    final String trimmed = raw.trim();
+    final bool shouldUnbindPoi =
+        _boundPoiName != null && trimmed != _boundPoiName;
+
+    _poiDebounceTimer?.cancel();
+    _poiSearchSeq++;
+
+    if (trimmed.isEmpty) {
+      setState(() {
+        if (shouldUnbindPoi) {
+          _clearBoundPoi();
+        }
+        _searchingPoi = false;
+        _poiNotice = null;
+        _nearbyPois = _initialNearbyPois;
+        _showPoiSuggestions = _initialNearbyPois.isNotEmpty;
+      });
+      return;
+    }
+
+    setState(() {
+      if (shouldUnbindPoi) {
+        _clearBoundPoi();
+      }
+      _poiNotice = null;
+    });
+
+    _poiDebounceTimer = Timer(_poiSearchDebounce, () {
+      _autoSearchPois(trimmed);
+    });
+  }
+
+  void _clearBoundPoi() {
+    _matchedPoi = null;
+    _boundPoiName = null;
+    _poiId = null;
+    _latitude = null;
+    _longitude = null;
+    _address = null;
+  }
+
+  void _clearShopName() {
+    _nameController.clear();
+    _onNameChanged('');
+    _nameFocusNode.requestFocus();
+  }
+
+  Future<void> _autoSearchPois(String keyword) async {
+    if (keyword.isEmpty || !mounted) return;
+    final int seq = ++_poiSearchSeq;
     setState(() {
       _searchingPoi = true;
       _poiNotice = null;
     });
+
     final lbs = ref.read(lbsServiceProvider);
-    final List<NearbyPoi> pois = await lbs.searchKeywordPois(
+    List<NearbyPoi> pois = const <NearbyPoi>[];
+    if (_currentPoint != null) {
+      pois = await lbs.searchAroundPois(
+        _currentPoint!,
+        keyword: keyword,
+        radiusMeters: 5000,
+      );
+    }
+    if (!mounted || seq != _poiSearchSeq) return;
+    if (pois.isEmpty) {
+      pois = await lbs.searchKeywordPois(
+        keyword,
+        center: _currentPoint,
+      );
+    }
+    if (!mounted || seq != _poiSearchSeq) return;
+
+    final List<NearbyPoi> rankedPois = _rankPoisByKeyword(
+      pois,
       keyword,
-      center: _currentPoint,
+      _currentPoint,
     );
-    if (!mounted) return;
+    final List<NearbyPoi> topPois =
+        rankedPois.take(_maxPoiSuggestions).toList(growable: false);
     setState(() {
       _searchingPoi = false;
-      _nearbyPois = pois.take(8).toList(growable: false);
-      if (_nearbyPois.isEmpty) {
+      _nearbyPois = topPois;
+      _showPoiSuggestions = topPois.isNotEmpty;
+      if (topPois.isEmpty) {
         _poiNotice = '未搜到匹配餐馆，可直接手动输入保存';
       }
     });
   }
 
+  List<NearbyPoi> _rankPoisByKeyword(
+    List<NearbyPoi> pois,
+    String keyword,
+    GcjPoint? currentPoint,
+  ) {
+    final String kw = keyword.trim().toLowerCase();
+    if (kw.isEmpty || pois.length <= 1) return pois;
+    final List<String> kwChars = kw
+        .replaceAll(RegExp(r'\s+'), '')
+        .split('')
+        .where((String ch) => ch.isNotEmpty)
+        .toList(growable: false);
+
+    int relevanceTier(NearbyPoi poi) {
+      final String name = poi.name.trim().toLowerCase();
+      if (name == kw) return 0;
+      if (name.startsWith(kw)) return 1;
+      if (name.contains(kw)) return 2;
+      if (kwChars.isNotEmpty && kwChars.every(name.contains)) return 3;
+      return 4;
+    }
+
+    double? effectiveDistance(NearbyPoi poi) {
+      if (poi.distanceMeters != null &&
+          !poi.distanceMeters!.isNaN &&
+          poi.distanceMeters! >= 0) {
+        return poi.distanceMeters;
+      }
+      if (currentPoint != null) {
+        return CoordTransform.distanceMeters(currentPoint, poi.point);
+      }
+      return null;
+    }
+
+    final List<({NearbyPoi poi, int index, int tier, double? distance})>
+        scored = List.generate(pois.length, (int i) {
+          final NearbyPoi poi = pois[i];
+          return (
+            poi: poi,
+            index: i,
+            tier: relevanceTier(poi),
+            distance: effectiveDistance(poi),
+          );
+        });
+
+    scored.sort((a, b) {
+      final int tierCmp = a.tier.compareTo(b.tier);
+      if (tierCmp != 0) return tierCmp;
+      if (a.distance != null && b.distance != null) {
+        final int distCmp = a.distance!.compareTo(b.distance!);
+        if (distCmp != 0) return distCmp;
+      } else if (a.distance != null) {
+        return -1;
+      } else if (b.distance != null) {
+        return 1;
+      }
+      return a.index.compareTo(b.index);
+    });
+
+    return scored.map((e) => e.poi).toList(growable: false);
+  }
+
   void _selectPoi(NearbyPoi poi, {bool overwriteName = true}) {
+    _poiDebounceTimer?.cancel();
+    _poiSearchSeq++;
+    _searchingPoi = false;
     _matchedPoi = poi;
+    _boundPoiName = poi.name;
     _poiNotice = null;
     if (overwriteName) {
       _nameController.text = poi.name;
+      _nameController.selection = TextSelection.collapsed(
+        offset: poi.name.length,
+      );
     }
     if (poi.businessArea.isNotEmpty) {
       _areaController.text = poi.businessArea;
@@ -229,6 +429,27 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
     _longitude = poi.point.longitude;
     _poiId = poi.id.isNotEmpty ? poi.id : null;
     _address = poi.address.isNotEmpty ? poi.address : null;
+  }
+
+  String _formatDistance(double? meters) {
+    if (meters == null || meters.isNaN || meters < 0) return '';
+    if (meters < 1000) return '${meters.round()}m';
+    if (meters >= 100000) return '${(meters / 1000).round()}km';
+    return '${(meters / 1000).toStringAsFixed(1)}km';
+  }
+
+  Future<void> _handleLocationPermissionAction() async {
+    if (_locating) return;
+    final lbs = ref.read(lbsServiceProvider);
+    if (_locationAccessStatus == LocationAccessStatus.denied) {
+      await _tryLocateNearby();
+      return;
+    }
+    _waitingSettingsReturn = true;
+    final bool opened = await lbs.openLocationSettings();
+    if (!opened) {
+      _waitingSettingsReturn = false;
+    }
   }
 
   void _selectCategory(String cat) {
@@ -317,32 +538,54 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
     });
   }
 
+  void _showPermissionSnackBar(String sourceLabel) {
+    if (!mounted) return;
+    final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
+      context,
+    );
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text('未获得$sourceLabel权限，请在系统设置中开启'),
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+
   Future<void> _pickPhotoFromCamera() async {
     if (_photoUris.length >= _maxPhotos) return;
-    final String? path =
-        await ref.read(photoStorageServiceProvider).pickFromCamera();
-    if (!mounted || path == null || path.isEmpty) return;
-    setState(() {
-      if (_photoUris.length < _maxPhotos && !_photoUris.contains(path)) {
-        _photoUris.add(path);
-      }
-    });
+    try {
+      final String? path =
+          await ref.read(photoStorageServiceProvider).pickFromCamera();
+      if (!mounted || path == null || path.isEmpty) return;
+      setState(() {
+        if (_photoUris.length < _maxPhotos && !_photoUris.contains(path)) {
+          _photoUris.add(path);
+        }
+      });
+    } on PhotoPermissionDeniedException catch (e) {
+      _showPermissionSnackBar(e.sourceLabel);
+    }
   }
 
   Future<void> _pickPhotosFromGallery() async {
     final int remaining = _maxPhotos - _photoUris.length;
     if (remaining <= 0) return;
-    final List<String> paths = await ref
-        .read(photoStorageServiceProvider)
-        .pickFromGallery(maxCount: remaining);
-    if (!mounted || paths.isEmpty) return;
-    setState(() {
-      for (final String p in paths) {
-        if (_photoUris.length < _maxPhotos && !_photoUris.contains(p)) {
-          _photoUris.add(p);
+    try {
+      final List<String> paths = await ref
+          .read(photoStorageServiceProvider)
+          .pickFromGallery(maxCount: remaining);
+      if (!mounted || paths.isEmpty) return;
+      setState(() {
+        for (final String p in paths) {
+          if (_photoUris.length < _maxPhotos && !_photoUris.contains(p)) {
+            _photoUris.add(p);
+          }
         }
-      }
-    });
+      });
+    } on PhotoPermissionDeniedException catch (e) {
+      _showPermissionSnackBar(e.sourceLabel);
+    }
   }
 
   void _removePhoto(int index) {
@@ -621,72 +864,177 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
                     ),
                   ),
                   const SizedBox(height: TasteTrailSpacing.sm),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: <Widget>[
-                      Expanded(
-                        child: TasteTextField(
-                          key: const Key('shop_name_input'),
-                          controller: _nameController,
-                          hintText: '输入店名或小摊名',
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: TasteTrailSpacing.md,
-                            vertical: TasteTrailSpacing.md,
-                          ),
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: c.textPrimary,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: TasteTrailSpacing.sm),
-                      TasteButton(
-                        key: const Key('poi_search_button'),
-                        label: _searchingPoi ? '搜索中' : '搜店',
-                        variant: TasteButtonVariant.tinted,
-                        height: 44,
-                        borderRadius: TasteTrailSpacing.radiusSm,
-                        fontSize: 13,
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        onTap: _searchingPoi ? null : _searchPoisByKeyword,
-                      ),
-                    ],
-                  ),
-                  if (_nearbyPois.isNotEmpty) ...<Widget>[
-                    const SizedBox(height: TasteTrailSpacing.sm),
-                    Text(
-                      '附近餐馆',
-                      style: TextStyle(fontSize: 12, color: c.textMuted),
+                  TasteTextField(
+                    key: const Key('shop_name_input'),
+                    controller: _nameController,
+                    focusNode: _nameFocusNode,
+                    hintText: '输入店名或小摊名，自动匹配附近餐馆',
+                    onChanged: _onNameChanged,
+                    suffixIcon: _searchingPoi
+                        ? Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: c.brandPrimary,
+                              ),
+                            ),
+                          )
+                        : (_nameController.text.isNotEmpty
+                              ? GestureDetector(
+                                  key: const Key('clear_shop_name_button'),
+                                  onTap: _clearShopName,
+                                  behavior: HitTestBehavior.opaque,
+                                  child: Icon(
+                                    Icons.cancel_rounded,
+                                    size: 18,
+                                    color: c.textMuted,
+                                  ),
+                                )
+                              : null),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: TasteTrailSpacing.md,
+                      vertical: TasteTrailSpacing.md,
                     ),
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                  if (_showPoiSuggestions && _nearbyPois.isNotEmpty) ...<Widget>[
                     const SizedBox(height: TasteTrailSpacing.sm),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      clipBehavior: Clip.none,
-                      child: Row(
-                        children: _nearbyPois.map((NearbyPoi poi) {
+                    TasteCard(
+                      key: const Key('poi_suggestion_list'),
+                      padding: EdgeInsets.zero,
+                      borderRadius: TasteTrailSpacing.radiusMd,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: List<Widget>.generate(_nearbyPois.length, (
+                          int index,
+                        ) {
+                          final NearbyPoi poi = _nearbyPois[index];
                           final bool selected =
                               _poiId != null && _poiId == poi.id;
-                          final String distLabel = poi.distanceMeters != null
-                              ? ' · ${poi.distanceMeters!.round()}m'
-                              : '';
-                          return Padding(
-                            padding: const EdgeInsets.only(
-                              right: TasteTrailSpacing.sm,
-                            ),
-                            child: TasteChip(
-                              label: '${poi.name}$distLabel',
-                              selected: selected,
-                              tone: TasteChipTone.tinted,
-                              fontSize: 12,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              onTap: () => setState(() => _selectPoi(poi)),
-                            ),
+                          final double? distanceMeters =
+                              poi.distanceMeters ??
+                              (_currentPoint != null
+                                  ? CoordTransform.distanceMeters(
+                                      _currentPoint!,
+                                      poi.point,
+                                    )
+                                  : null);
+                          final String distLabel = _formatDistance(
+                            distanceMeters,
                           );
-                        }).toList(growable: false),
+                          final String subtitle = <String>[
+                            if (poi.businessArea.isNotEmpty) poi.businessArea,
+                            if (poi.address.isNotEmpty) poi.address,
+                          ].join(' · ');
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              InkWell(
+                                key: Key('poi_suggestion_item_$index'),
+                                onTap: () {
+                                  setState(() {
+                                    _selectPoi(poi);
+                                    _showPoiSuggestions = false;
+                                  });
+                                  _nameFocusNode.unfocus();
+                                },
+                                borderRadius: BorderRadius.vertical(
+                                  top: index == 0
+                                      ? const Radius.circular(
+                                          TasteTrailSpacing.radiusMd,
+                                        )
+                                      : Radius.zero,
+                                  bottom: index == _nearbyPois.length - 1
+                                      ? const Radius.circular(
+                                          TasteTrailSpacing.radiusMd,
+                                        )
+                                      : Radius.zero,
+                                ),
+                                child: Container(
+                                  color: selected
+                                      ? c.brandTint.withValues(alpha: 0.45)
+                                      : null,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: TasteTrailSpacing.md,
+                                    vertical: 10,
+                                  ),
+                                  child: Row(
+                                    children: <Widget>[
+                                      Icon(
+                                        Icons.location_on_outlined,
+                                        size: 16,
+                                        color: selected
+                                            ? c.brandPrimary
+                                            : c.textMuted,
+                                      ),
+                                      const SizedBox(
+                                        width: TasteTrailSpacing.sm,
+                                      ),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: <Widget>[
+                                            Text(
+                                              poi.name,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w600,
+                                                color: selected
+                                                    ? c.brandTextOnTint
+                                                    : c.textPrimary,
+                                              ),
+                                            ),
+                                            if (subtitle.isNotEmpty) ...<Widget>[
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                subtitle,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  color: c.textMuted,
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                      if (distLabel.isNotEmpty) ...<Widget>[
+                                        const SizedBox(
+                                          width: TasteTrailSpacing.sm,
+                                        ),
+                                        Text(
+                                          distLabel,
+                                          style: TasteTrailTypography.mono(
+                                            color: c.textMuted,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              if (index < _nearbyPois.length - 1)
+                                Divider(
+                                  height: 1,
+                                  indent: 36,
+                                  color: c.borderSubtle,
+                                ),
+                            ],
+                          );
+                        }),
                       ),
                     ),
                   ] else if (_poiNotice != null) ...<Widget>[
@@ -694,6 +1042,76 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet> {
                     Text(
                       _poiNotice!,
                       style: TextStyle(fontSize: 12, color: c.textMuted),
+                    ),
+                  ],
+                  if (!isEditing &&
+                      _locationAccessStatus != null &&
+                      _locationAccessStatus != LocationAccessStatus.granted &&
+                      _matchedPoi == null) ...<Widget>[
+                    const SizedBox(height: TasteTrailSpacing.sm),
+                    Container(
+                      key: const Key('location_permission_banner'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: TasteTrailSpacing.md,
+                        vertical: TasteTrailSpacing.sm,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.bgElevated,
+                        borderRadius: BorderRadius.circular(
+                          TasteTrailSpacing.radiusSm,
+                        ),
+                      ),
+                      child: Row(
+                        children: <Widget>[
+                          Icon(
+                            Icons.location_off_outlined,
+                            size: 14,
+                            color: c.textMuted,
+                          ),
+                          const SizedBox(width: TasteTrailSpacing.xs),
+                          Expanded(
+                            child: Text(
+                              switch (_locationAccessStatus!) {
+                                LocationAccessStatus.serviceDisabled =>
+                                  '系统定位未开启，可手动输店名',
+                                LocationAccessStatus.deniedForever =>
+                                  '定位权限已关闭，无法自动匹配附近店',
+                                LocationAccessStatus.denied =>
+                                  '未授予位置权限，可手动输店名',
+                                LocationAccessStatus.granted => '',
+                              },
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: c.textSecondary,
+                              ),
+                            ),
+                          ),
+                          GestureDetector(
+                            key: const Key('location_permission_action'),
+                            onTap: _handleLocationPermissionAction,
+                            behavior: HitTestBehavior.opaque,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              child: Text(
+                                switch (_locationAccessStatus!) {
+                                  LocationAccessStatus.serviceDisabled => '去开启',
+                                  LocationAccessStatus.deniedForever => '去设置',
+                                  LocationAccessStatus.denied => '重新授权',
+                                  LocationAccessStatus.granted => '',
+                                },
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: c.brandTextOnTint,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                   const SizedBox(height: TasteTrailSpacing.lg),
