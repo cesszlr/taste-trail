@@ -235,9 +235,17 @@ class _ShopMapScreenState extends ConsumerState<ShopMapScreen> {
     final List<TasteCollection> collections =
         ref.watch(allCollectionsProvider).value ?? const <TasteCollection>[];
 
+    final String activeCollectionId =
+        _selectedCollectionId == 'all' ||
+                collections.any(
+                  (TasteCollection col) => col.id == _selectedCollectionId,
+                )
+            ? _selectedCollectionId
+            : 'all';
+
     final ShopMapFilterResult filterResult = filterShopsForMap(
       allShops,
-      collectionId: _selectedCollectionId,
+      collectionId: activeCollectionId,
       statusFilter: _statusFilter,
       searchQuery: _searchQuery,
       userLocation: _userLocation,
@@ -423,7 +431,7 @@ class _ShopMapScreenState extends ConsumerState<ShopMapScreen> {
                         children: <Widget>[
                           TasteChip(
                             label: '全部食迹',
-                            selected: _selectedCollectionId == 'all',
+                            selected: activeCollectionId == 'all',
                             tone: TasteChipTone.solidPrimary,
                             onTap: () => setState(() {
                               _selectedCollectionId = 'all';
@@ -436,10 +444,10 @@ class _ShopMapScreenState extends ConsumerState<ShopMapScreen> {
                                 left: TasteTrailSpacing.xs,
                               ),
                               child: TasteChip(
-                                label: col.isWiki
+                                label: col.members.length > 1
                                     ? '${col.name} · ${col.members.length}人'
                                     : col.name,
-                                selected: _selectedCollectionId == col.id,
+                                selected: activeCollectionId == col.id,
                                 tone: TasteChipTone.solidPrimary,
                                 onTap: () => setState(() {
                                   _selectedCollectionId = col.id;

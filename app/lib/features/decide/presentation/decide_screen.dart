@@ -197,10 +197,18 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
         : (_llmParsedQuery ?? const DecisionQuery())
             .mergeWithChips(_activeChips.toList(growable: false));
 
+    final String? activeCollectionId =
+        _selectedCollectionId == null ||
+                collections.any(
+                  (TasteCollection col) => col.id == _selectedCollectionId,
+                )
+            ? _selectedCollectionId
+            : null;
+
     final DecisionResult result = DecisionEngine.recommend(
       allShops: shops,
       query: effectiveQuery,
-      collectionId: _selectedCollectionId,
+      collectionId: activeCollectionId,
     );
 
     final List<DecisionCandidate> candidates = result.candidates;
@@ -252,7 +260,7 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
                 children: <Widget>[
                   _ScopePill(
                     label: '全部集合',
-                    active: _selectedCollectionId == null,
+                    active: activeCollectionId == null,
                     onTap: () => setState(() {
                       _selectedCollectionId = null;
                       _blindBoxLocked = false;
@@ -263,7 +271,7 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
                       padding: const EdgeInsets.only(left: 6),
                       child: _ScopePill(
                         label: col.name,
-                        active: _selectedCollectionId == col.id,
+                        active: activeCollectionId == col.id,
                         onTap: () => setState(() {
                           _selectedCollectionId = col.id;
                           _blindBoxLocked = false;

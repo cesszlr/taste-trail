@@ -208,4 +208,58 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
+
+  testWidgets(
+    'Mine tab manages collections (edit & delete) without exposing Wiki copy',
+    (WidgetTester tester) async {
+      final AppDatabase db = await pumpTasteTrailApp(tester);
+
+      await tester.tap(find.text('我的'));
+      await pumpDrift(tester, cycles: 5);
+
+      expect(find.text('我的集合'), findsOneWidget);
+      expect(find.textContaining('Wiki'), findsNothing);
+
+      // Default collection menu should not offer delete.
+      final Finder defaultMenu = find.byKey(const Key('collection_menu_col-private'));
+      await tester.ensureVisible(defaultMenu);
+      await tester.tap(defaultMenu);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('collection_action_edit')), findsOneWidget);
+      expect(find.byKey(const Key('collection_action_delete')), findsNothing);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      // Edit a non-default collection name.
+      final Finder weekendMenu = find.byKey(const Key('collection_menu_col-weekend'));
+      await tester.ensureVisible(weekendMenu);
+      await tester.tap(weekendMenu);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('collection_action_edit')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('edit_collection_name_input')),
+        '周末约饭清单',
+      );
+      await tester.tap(find.byKey(const Key('edit_collection_save_button')));
+      await pumpDrift(tester, cycles: 5);
+      expect(find.text('周末约饭清单'), findsOneWidget);
+
+      // Delete the renamed collection.
+      await tester.ensureVisible(weekendMenu);
+      await tester.tap(weekendMenu);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('collection_action_delete')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm_delete_collection_button')));
+      await pumpDrift(tester, cycles: 5);
+      expect(find.text('周末约饭清单'), findsNothing);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.runAsync(() => db.close());
+    },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 }

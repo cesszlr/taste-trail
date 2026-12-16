@@ -41,6 +41,9 @@ class NewShopInput {
   final List<String> photoUris;
 }
 
+/// Built-in personal collection ID that cannot be deleted.
+const String kDefaultCollectionId = 'col-private';
+
 abstract interface class ShopRepository {
   Stream<List<ShopAggregate>> watchAllShops();
 
@@ -96,6 +99,21 @@ abstract interface class ShopRepository {
   Future<String> createCollection({
     required String name,
     required bool isWiki,
+  });
+
+  Future<void> updateCollection({
+    required String collectionId,
+    required String name,
+    required bool isWiki,
+    DateTime? now,
+  });
+
+  /// Soft-deletes a non-default collection and migrates any orphan shops
+  /// (shops that belonged exclusively to this collection) into
+  /// [kDefaultCollectionId]. Returns the number of migrated shops.
+  Future<int> deleteCollection(
+    String collectionId, {
+    DateTime? now,
   });
 }
 
@@ -591,6 +609,151 @@ class DriftShopRepository implements ShopRepository {
           ),
         );
     return id;
+  }
+
+  @override
+  Future<void> updateCollection({
+    required String collectionId,
+    required String name,
+    required bool isWiki,
+    DateTime? now,
+  }) async {
+    final String cleaned = name.trim();
+    if (cleaned.isEmpty) return;
+    final DateTime timestamp = now ?? DateTime.now();
+
+    final bool updated = await _db.transaction(() async {
+      final Collection? existing = await (_db.select(_db.collections)
+            ..where(
+              ($CollectionsTable c) =>
+                  c.id.equals(collectionId) & c.deletedAt.isNull(),
+            ))
+          .getSingleOrNull();
+      if (existing == null) return false;
+
+      final bool effectiveIsShared =
+          collectionId == kDefaultCollectionId ? false : isWiki;
+      final String? inviteCode = effectiveIsShared
+          ? ((existing.inviteCode != null && existing.inviteCode!.isNotEmpty)
+              ? existing.inviteCode
+              : 'TT-${_uuid.v4().substring(0, 6).toUpperCase()}')
+          : null;
+
+      await (_db.update(_db.collections)
+            ..where(($CollectionsTable c) => c.id.equals(collectionId)))
+          .write(
+        CollectionsCompanion(
+          name: Value<String>(cleaned),
+          isWiki: Value<bool>(effectiveIsShared),
+          inviteCode: Value<String?>(inviteCode),
+          updatedAt: Value<DateTime>(timestamp),
+        ),
+      );
+      return true;
+    });
+
+    if (updated) {
+      _db.markTablesUpdated(<TableInfo<Table, Object?>>{_db.shops});
+    }
+  }
+
+  @override
+  Future<int> deleteCollection(
+    String collectionId, {
+    DateTime? now,
+  }) async {
+    if (collectionId == kDefaultCollectionId) {
+      throw StateError('默认集合不可删除');
+    }
+
+    final DateTime timestamp = now ?? DateTime.now();
+
+    final int migratedCount = await _db.transaction(() async {
+      final Collection? existing = await (_db.select(_db.collections)
+            ..where(
+              ($CollectionsTable c) =>
+                  c.id.equals(collectionId) & c.deletedAt.isNull(),
+            ))
+          .getSingleOrNull();
+      if (existing == null) return -1;
+
+      await _db.ensureDefaultCollection(now: timestamp);
+
+      final List<ShopCollection> targetLinks =
+          await (_db.select(_db.shopCollections)
+                ..where(
+                  ($ShopCollectionsTable sc) =>
+                      sc.collectionId.equals(collectionId) &
+                      sc.deletedAt.isNull(),
+                ))
+              .get();
+      final Set<String> affectedShopIds = targetLinks
+          .map((ShopCollection link) => link.shopId)
+          .toSet();
+
+      await (_db.update(_db.shopCollections)
+            ..where(
+              ($ShopCollectionsTable sc) =>
+                  sc.collectionId.equals(collectionId) & sc.deletedAt.isNull(),
+            ))
+          .write(
+        ShopCollectionsCompanion(
+          deletedAt: Value<DateTime?>(timestamp),
+          updatedAt: Value<DateTime>(timestamp),
+        ),
+      );
+
+      await (_db.update(_db.collections)
+            ..where(($CollectionsTable c) => c.id.equals(collectionId)))
+          .write(
+        CollectionsCompanion(
+          deletedAt: Value<DateTime?>(timestamp),
+          updatedAt: Value<DateTime>(timestamp),
+        ),
+      );
+
+      if (affectedShopIds.isEmpty) return 0;
+
+      final Set<String> activeCollectionIds =
+          (await (_db.select(_db.collections)
+                    ..where(($CollectionsTable c) => c.deletedAt.isNull()))
+                  .get())
+              .map((Collection c) => c.id)
+              .toSet();
+
+      int migrated = 0;
+      for (final String shopId in affectedShopIds) {
+        final List<ShopCollection> remainingLinks =
+            await (_db.select(_db.shopCollections)
+                  ..where(
+                    ($ShopCollectionsTable sc) =>
+                        sc.shopId.equals(shopId) & sc.deletedAt.isNull(),
+                  ))
+                .get();
+        final bool stillInActiveCollection = remainingLinks.any(
+          (ShopCollection link) =>
+              activeCollectionIds.contains(link.collectionId),
+        );
+        if (!stillInActiveCollection) {
+          await _db.into(_db.shopCollections).insert(
+                ShopCollectionsCompanion.insert(
+                  shopId: shopId,
+                  collectionId: kDefaultCollectionId,
+                  updatedAt: timestamp,
+                  deletedAt: const Value<DateTime?>(null),
+                ),
+                mode: InsertMode.insertOrReplace,
+              );
+          migrated++;
+        }
+      }
+      return migrated;
+    });
+
+    if (migratedCount < 0) return 0;
+
+    _db.markTablesUpdated(<TableInfo<Table, Object?>>{_db.shops});
+    return migratedCount;
   }
 
   List<String> _normalizeTags(List<String> raw) {

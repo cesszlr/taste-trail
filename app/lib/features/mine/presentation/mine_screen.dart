@@ -8,8 +8,11 @@ import '../../../core/database/shop_status.dart';
 import '../../../core/theme/taste_trail_theme.dart';
 import '../../../core/theme/theme_mode_provider.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../library/data/shop_repository.dart';
 import '../../library/data/shop_repository_provider.dart';
 import '../../library/domain/shop_aggregate.dart';
+
+enum _CollectionMenuAction { edit, copyInvite, delete }
 
 class MineScreen extends ConsumerWidget {
   const MineScreen({super.key});
@@ -18,66 +21,267 @@ class MineScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
   ) async {
-    final TextEditingController nameController = TextEditingController();
-    bool isWiki = true;
+    final ({String name, bool isShared})? result =
+        await showGeneralDialog<({String name, bool isShared})>(
+          context: context,
+          barrierDismissible: true,
+          barrierLabel:
+              MaterialLocalizations.of(context).modalBarrierDismissLabel,
+          barrierColor: context.ttColors.scrim,
+          transitionDuration: TasteTrailMotion.resolve(
+            context,
+            TasteTrailMotion.fast,
+          ),
+          pageBuilder: (
+            BuildContext dialogCtx,
+            Animation<double> animation,
+            Animation<double> secondaryAnimation,
+          ) =>
+              const _CollectionFormDialog(
+            title: '新建集合',
+            confirmLabel: '创建',
+            initialName: '',
+            initialIsShared: true,
+            isDefaultCollection: false,
+            hintText: '例如：周末咖啡地图',
+            inputKey: Key('collection_name_input'),
+            saveButtonKey: Key('create_collection_save_button'),
+          ),
+        );
+    if (result == null) return;
+    await ref.read(shopRepositoryProvider).createCollection(
+          name: result.name,
+          isWiki: result.isShared,
+        );
+  }
 
-    await showTasteDialog<void>(
-      context: context,
-      title: '新建集合',
-      contentBuilder: (BuildContext dialogCtx) => StatefulBuilder(
-        builder: (BuildContext ctx, StateSetter setLocalState) {
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              TasteTextField(
-                controller: nameController,
-                hintText: '例如：周末咖啡地图',
+  Future<void> _copyInviteCode(BuildContext context, String code) async {
+    await Clipboard.setData(ClipboardData(text: code));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('已复制邀请口令：$code'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  Future<void> _showCollectionMenuSheet(
+    BuildContext context,
+    WidgetRef ref, {
+    required TasteCollection collection,
+    required List<TasteCollection> allCollections,
+    required List<ShopAggregate> allShops,
+  }) async {
+    final TasteTrailColors c = context.ttColors;
+    final bool isDefault = collection.id == kDefaultCollectionId;
+    final bool hasInvite = collection.isWiki &&
+        collection.inviteCode != null &&
+        collection.inviteCode!.isNotEmpty;
+
+    final _CollectionMenuAction? action =
+        await showModalBottomSheet<_CollectionMenuAction>(
+          context: context,
+          backgroundColor: c.bgSurface,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(TasteTrailSpacing.radiusLg),
+            ),
+          ),
+          builder: (BuildContext sheetCtx) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                TasteTrailSpacing.lg,
+                TasteTrailSpacing.md,
+                TasteTrailSpacing.lg,
+                TasteTrailSpacing.lg,
               ),
-              const SizedBox(height: TasteTrailSpacing.md),
-              Row(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  Expanded(
-                    child: TasteChip(
-                      label: '共享饭局',
-                      selected: isWiki,
-                      onTap: () => setLocalState(() => isWiki = true),
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: c.borderSubtle,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
                     ),
                   ),
-                  const SizedBox(width: TasteTrailSpacing.sm),
-                  Expanded(
-                    child: TasteChip(
-                      label: '个人私藏',
-                      selected: !isWiki,
-                      onTap: () => setLocalState(() => isWiki = false),
+                  const SizedBox(height: TasteTrailSpacing.md),
+                  Text(
+                    collection.name,
+                    style: TasteTrailTypography.serif(
+                      color: c.textPrimary,
+                      fontSize: 18,
                     ),
                   ),
+                  const SizedBox(height: TasteTrailSpacing.md),
+                  _CollectionActionTile(
+                    key: const Key('collection_action_edit'),
+                    label: '编辑集合',
+                    subtitle: isDefault ? '修改默认集合名称' : '修改集合名称或共享方式',
+                    textColor: c.textPrimary,
+                    onTap: () => Navigator.of(
+                      sheetCtx,
+                    ).pop(_CollectionMenuAction.edit),
+                  ),
+                  if (hasInvite) ...<Widget>[
+                    const SizedBox(height: TasteTrailSpacing.sm),
+                    _CollectionActionTile(
+                      key: const Key('collection_action_invite'),
+                      label: '复制邀请口令',
+                      subtitle: collection.inviteCode!,
+                      textColor: c.textPrimary,
+                      onTap: () => Navigator.of(
+                        sheetCtx,
+                      ).pop(_CollectionMenuAction.copyInvite),
+                    ),
+                  ],
+                  if (!isDefault) ...<Widget>[
+                    const SizedBox(height: TasteTrailSpacing.sm),
+                    _CollectionActionTile(
+                      key: const Key('collection_action_delete'),
+                      label: '删除集合',
+                      subtitle: '不删除店铺，仅属于该集合的店将保留在默认集合',
+                      textColor: c.brandCta,
+                      onTap: () => Navigator.of(
+                        sheetCtx,
+                      ).pop(_CollectionMenuAction.delete),
+                    ),
+                  ],
                 ],
               ),
-            ],
-          );
-        },
-      ),
+            ),
+          ),
+        );
+
+    if (!context.mounted || action == null) return;
+    switch (action) {
+      case _CollectionMenuAction.edit:
+        await _showEditCollectionDialog(context, ref, collection);
+      case _CollectionMenuAction.copyInvite:
+        await _copyInviteCode(context, collection.inviteCode!);
+      case _CollectionMenuAction.delete:
+        await _confirmDeleteCollection(
+          context,
+          ref,
+          collection: collection,
+          allCollections: allCollections,
+          allShops: allShops,
+        );
+    }
+  }
+
+  Future<void> _showEditCollectionDialog(
+    BuildContext context,
+    WidgetRef ref,
+    TasteCollection collection,
+  ) async {
+    final bool isDefault = collection.id == kDefaultCollectionId;
+    final ({String name, bool isShared})? result =
+        await showGeneralDialog<({String name, bool isShared})>(
+          context: context,
+          barrierDismissible: true,
+          barrierLabel:
+              MaterialLocalizations.of(context).modalBarrierDismissLabel,
+          barrierColor: context.ttColors.scrim,
+          transitionDuration: TasteTrailMotion.resolve(
+            context,
+            TasteTrailMotion.fast,
+          ),
+          pageBuilder: (
+            BuildContext dialogCtx,
+            Animation<double> animation,
+            Animation<double> secondaryAnimation,
+          ) =>
+              _CollectionFormDialog(
+            title: '编辑集合',
+            confirmLabel: '保存',
+            initialName: collection.name,
+            initialIsShared: collection.isWiki,
+            isDefaultCollection: isDefault,
+            hintText: '输入集合名称',
+            inputKey: const Key('edit_collection_name_input'),
+            saveButtonKey: const Key('edit_collection_save_button'),
+          ),
+        );
+    if (result == null) return;
+    await ref.read(shopRepositoryProvider).updateCollection(
+          collectionId: collection.id,
+          name: result.name,
+          isWiki: isDefault ? false : result.isShared,
+        );
+  }
+
+  Future<void> _confirmDeleteCollection(
+    BuildContext context,
+    WidgetRef ref, {
+    required TasteCollection collection,
+    required List<TasteCollection> allCollections,
+    required List<ShopAggregate> allShops,
+  }) async {
+    final int exclusiveCount = allShops.where((ShopAggregate agg) {
+      return agg.collections.length == 1 &&
+          agg.collections.first.id == collection.id;
+    }).length;
+    String defaultName = '我的私藏';
+    for (final TasteCollection col in allCollections) {
+      if (col.id == kDefaultCollectionId) {
+        defaultName = col.name;
+        break;
+      }
+    }
+
+    final bool? confirmed = await showTasteDialog<bool>(
+      context: context,
+      title: '删除集合',
+      contentBuilder: (BuildContext dialogCtx) {
+        final TasteTrailColors c = dialogCtx.ttColors;
+        final String message = exclusiveCount > 0
+            ? '确定删除「${collection.name}」吗？删除集合不会删除店铺，仅属于该集合的 $exclusiveCount 家店将自动移入「$defaultName」。'
+            : '确定删除「${collection.name}」吗？删除后不会影响你已记录的店铺档案。';
+        return Text(
+          message,
+          style: TextStyle(fontSize: 13, height: 1.5, color: c.textSecondary),
+        );
+      },
       actionsBuilder: (BuildContext dialogCtx) => <Widget>[
-        TasteDialogCancelButton(onTap: () => Navigator.of(dialogCtx).pop()),
+        TasteDialogCancelButton(
+          onTap: () => Navigator.of(dialogCtx).pop(false),
+        ),
         const SizedBox(width: TasteTrailSpacing.sm),
         TasteButton(
-          label: '创建',
+          key: const Key('confirm_delete_collection_button'),
+          label: '确认删除',
           height: 40,
           borderRadius: TasteTrailSpacing.radiusSm,
           fontSize: 13,
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          onTap: () async {
-            final String name = nameController.text.trim();
-            if (name.isEmpty) return;
-            await ref
-                .read(shopRepositoryProvider)
-                .createCollection(name: name, isWiki: isWiki);
-            if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
-          },
+          onTap: () => Navigator.of(dialogCtx).pop(true),
         ),
       ],
     );
-    nameController.dispose();
+
+    if (confirmed != true) return;
+    final int migrated = await ref
+        .read(shopRepositoryProvider)
+        .deleteCollection(collection.id);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            migrated > 0
+                ? '已删除「${collection.name}」，$migrated 家店已移入「$defaultName」'
+                : '已删除集合「${collection.name}」',
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
   }
 
   @override
@@ -217,7 +421,7 @@ class MineScreen extends ConsumerWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: <Widget>[
                       Text(
-                        '我的集合与协同 Wiki',
+                        '我的集合',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
@@ -262,6 +466,14 @@ class MineScreen extends ConsumerWidget {
                           ),
                         )
                         .length;
+                    final bool isDefault = col.id == kDefaultCollectionId;
+                    final String typeLabel = isDefault
+                        ? '默认私藏'
+                        : col.isWiki
+                            ? (col.members.length > 1
+                                ? '${col.members.length}人共享'
+                                : '共享集合')
+                            : '个人私藏';
                     return Padding(
                       padding: const EdgeInsets.only(
                         bottom: TasteTrailSpacing.sm,
@@ -277,25 +489,51 @@ class MineScreen extends ConsumerWidget {
                         child: Column(
                           children: <Widget>[
                             Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: <Widget>[
-                                Text(
-                                  col.name,
-                                  style: TasteTrailTypography.serif(
-                                    color: c.textPrimary,
-                                    fontSize: 15,
+                                Expanded(
+                                  child: Text(
+                                    col.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TasteTrailTypography.serif(
+                                      color: c.textPrimary,
+                                      fontSize: 15,
+                                    ),
                                   ),
                                 ),
+                                const SizedBox(width: TasteTrailSpacing.sm),
                                 Text(
-                                  col.isWiki
-                                      ? '${col.members.length}人协同 Wiki'
-                                      : '个人私藏',
+                                  typeLabel,
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                     color: col.isWiki
                                         ? c.brandTextOnTint
                                         : c.textMuted,
+                                  ),
+                                ),
+                                const SizedBox(width: TasteTrailSpacing.xs),
+                                GestureDetector(
+                                  key: Key('collection_menu_${col.id}'),
+                                  onTap: () => _showCollectionMenuSheet(
+                                    context,
+                                    ref,
+                                    collection: col,
+                                    allCollections: collections,
+                                    allShops: shops,
+                                  ),
+                                  behavior: HitTestBehavior.opaque,
+                                  child: Semantics(
+                                    label: '管理${col.name}',
+                                    button: true,
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(6),
+                                      child: Icon(
+                                        Icons.more_horiz_rounded,
+                                        size: 18,
+                                        color: c.textSecondary,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ],
@@ -306,33 +544,23 @@ class MineScreen extends ConsumerWidget {
                               children: <Widget>[
                                 Expanded(
                                   child: Text(
-                                    '共 $shopCount 家店 · 成员：${col.members.join('、')}',
+                                    col.isWiki
+                                        ? '共 $shopCount 家店 · 成员：${col.members.join('、')}'
+                                        : '共 $shopCount 家店',
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: c.textSecondary,
                                     ),
                                   ),
                                 ),
-                                if (col.inviteCode != null &&
+                                if (col.isWiki &&
+                                    col.inviteCode != null &&
                                     col.inviteCode!.isNotEmpty)
                                   GestureDetector(
-                                    onTap: () async {
-                                      await Clipboard.setData(
-                                        ClipboardData(text: col.inviteCode!),
-                                      );
-                                      if (context.mounted) {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              '已复制邀请口令：${col.inviteCode}',
-                                            ),
-                                            duration:
-                                                const Duration(seconds: 2),
-                                          ),
-                                        );
-                                      }
-                                    },
+                                    onTap: () => _copyInviteCode(
+                                      context,
+                                      col.inviteCode!,
+                                    ),
                                     behavior: HitTestBehavior.opaque,
                                     child: Padding(
                                       padding: const EdgeInsets.symmetric(
@@ -477,6 +705,184 @@ class _ThemeOption extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _CollectionFormDialog extends StatefulWidget {
+  const _CollectionFormDialog({
+    required this.title,
+    required this.confirmLabel,
+    required this.initialName,
+    required this.initialIsShared,
+    required this.isDefaultCollection,
+    required this.hintText,
+    required this.inputKey,
+    required this.saveButtonKey,
+  });
+
+  final String title;
+  final String confirmLabel;
+  final String initialName;
+  final bool initialIsShared;
+  final bool isDefaultCollection;
+  final String hintText;
+  final Key inputKey;
+  final Key saveButtonKey;
+
+  @override
+  State<_CollectionFormDialog> createState() => _CollectionFormDialogState();
+}
+
+class _CollectionFormDialogState extends State<_CollectionFormDialog> {
+  late final TextEditingController _nameController;
+  late bool _isShared;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.initialName);
+    _isShared = widget.initialIsShared;
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final String name = _nameController.text.trim();
+    if (name.isEmpty) return;
+    Navigator.of(context).pop((name: name, isShared: _isShared));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final TasteTrailColors c = context.ttColors;
+    return Dialog(
+      backgroundColor: c.bgSurface,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(TasteTrailSpacing.radiusLg),
+        side: BorderSide(color: c.borderSubtle, width: 1),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(TasteTrailSpacing.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(
+              widget.title,
+              style: TasteTrailTypography.serif(
+                color: c.textPrimary,
+                fontSize: 18,
+              ),
+            ),
+            const SizedBox(height: TasteTrailSpacing.md),
+            TasteTextField(
+              key: widget.inputKey,
+              controller: _nameController,
+              hintText: widget.hintText,
+              onSubmitted: (_) => _submit(),
+            ),
+            const SizedBox(height: TasteTrailSpacing.md),
+            if (widget.isDefaultCollection)
+              Text(
+                '默认个人集合不可删除，仅支持修改名称。',
+                style: TextStyle(fontSize: 12, color: c.textSecondary),
+              )
+            else
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: TasteChip(
+                      label: '共享集合',
+                      selected: _isShared,
+                      onTap: () => setState(() => _isShared = true),
+                    ),
+                  ),
+                  const SizedBox(width: TasteTrailSpacing.sm),
+                  Expanded(
+                    child: TasteChip(
+                      label: '个人私藏',
+                      selected: !_isShared,
+                      onTap: () => setState(() => _isShared = false),
+                    ),
+                  ),
+                ],
+              ),
+            const SizedBox(height: TasteTrailSpacing.xl),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: <Widget>[
+                TasteDialogCancelButton(
+                  onTap: () => Navigator.of(context).pop(),
+                ),
+                const SizedBox(width: TasteTrailSpacing.sm),
+                TasteButton(
+                  key: widget.saveButtonKey,
+                  label: widget.confirmLabel,
+                  height: 40,
+                  borderRadius: TasteTrailSpacing.radiusSm,
+                  fontSize: 13,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  onTap: _submit,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CollectionActionTile extends StatelessWidget {
+  const _CollectionActionTile({
+    super.key,
+    required this.label,
+    required this.subtitle,
+    required this.textColor,
+    required this.onTap,
+  });
+
+  final String label;
+  final String subtitle;
+  final Color textColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final TasteTrailColors c = context.ttColors;
+    return TasteCard(
+      onTap: onTap,
+      backgroundColor: c.bgElevated,
+      borderRadius: TasteTrailSpacing.radiusMd,
+      padding: const EdgeInsets.symmetric(
+        horizontal: TasteTrailSpacing.md,
+        vertical: TasteTrailSpacing.md,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: textColor,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            style: TextStyle(fontSize: 12, color: c.textSecondary),
+          ),
+        ],
       ),
     );
   }

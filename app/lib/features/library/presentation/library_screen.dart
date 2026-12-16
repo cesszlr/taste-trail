@@ -377,10 +377,19 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 )
                 .length;
 
+            final String activeCollectionId =
+                _selectedCollectionId == 'all' ||
+                        collections.any(
+                          (TasteCollection col) =>
+                              col.id == _selectedCollectionId,
+                        )
+                    ? _selectedCollectionId
+                    : 'all';
+
             final List<ShopAggregate> collectionShops = shops
                 .where(
                   (ShopAggregate agg) =>
-                      _matchesCollection(agg, _selectedCollectionId),
+                      _matchesCollection(agg, activeCollectionId),
                 )
                 .toList(growable: false);
             final List<({String tag, int count})> availableTags =
@@ -390,7 +399,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 .where(
                   (ShopAggregate agg) => _matchesFilters(
                     agg,
-                    collectionId: _selectedCollectionId,
+                    collectionId: activeCollectionId,
                     tags: _selectedTags,
                   ),
                 )
@@ -463,7 +472,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                   onTap: () => context.push(
                                     '/map',
                                     extra: ShopMapInitialArgs(
-                                      collectionId: _selectedCollectionId,
+                                      collectionId: activeCollectionId,
                                       statusFilter: _statusFilter,
                                       searchQuery: _searchQuery,
                                     ),
@@ -740,7 +749,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                         children: <Widget>[
                           TasteChip(
                             label: '全部食迹',
-                            selected: _selectedCollectionId == 'all',
+                            selected: activeCollectionId == 'all',
                             tone: TasteChipTone.solidPrimary,
                             onTap: () => _selectCollection('all', shops),
                           ),
@@ -754,7 +763,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                               ),
                               child: TasteChip(
                                 label: label,
-                                selected: _selectedCollectionId == col.id,
+                                selected: activeCollectionId == col.id,
                                 tone: TasteChipTone.solidPrimary,
                                 onTap: () => _selectCollection(col.id, shops),
                               ),

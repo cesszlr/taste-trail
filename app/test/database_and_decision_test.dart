@@ -355,4 +355,128 @@ void main() {
       expect(shops.length, 6);
     });
   });
+
+  group('Collection management (edit & delete)', () {
+    late AppDatabase db;
+    late DriftShopRepository repo;
+    final DateTime anchor = DateTime(2026, 12, 15, 12);
+
+    setUp(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      repo = DriftShopRepository(db);
+      await db.ensureDefaultCollection(now: anchor);
+    });
+
+    tearDown(() async {
+      await db.close();
+    });
+
+    test('updateCollection renames and toggles shared invite code', () async {
+      final String colId = await repo.createCollection(
+        name: '周末咖啡',
+        isWiki: false,
+      );
+
+      await repo.updateCollection(
+        collectionId: colId,
+        name: '周末咖啡地图',
+        isWiki: true,
+        now: anchor.add(const Duration(minutes: 5)),
+      );
+
+      List<TasteCollection> cols = await repo.watchCollections().first;
+      TasteCollection updated = cols.firstWhere((TasteCollection c) => c.id == colId);
+      expect(updated.name, '周末咖啡地图');
+      expect(updated.isWiki, isTrue);
+      expect(updated.inviteCode, isNotNull);
+      expect(updated.inviteCode, isNotEmpty);
+
+      await repo.updateCollection(
+        collectionId: colId,
+        name: '私藏咖啡',
+        isWiki: false,
+        now: anchor.add(const Duration(minutes: 10)),
+      );
+
+      cols = await repo.watchCollections().first;
+      updated = cols.firstWhere((TasteCollection c) => c.id == colId);
+      expect(updated.name, '私藏咖啡');
+      expect(updated.isWiki, isFalse);
+      expect(updated.inviteCode, isNull);
+
+      // Default collection can be renamed but remains personal (non-shared).
+      await repo.updateCollection(
+        collectionId: kDefaultCollectionId,
+        name: '常去清单',
+        isWiki: true,
+        now: anchor.add(const Duration(minutes: 15)),
+      );
+      cols = await repo.watchCollections().first;
+      final TasteCollection defaultCol = cols.firstWhere(
+        (TasteCollection c) => c.id == kDefaultCollectionId,
+      );
+      expect(defaultCol.name, '常去清单');
+      expect(defaultCol.isWiki, isFalse);
+      expect(defaultCol.inviteCode, isNull);
+    });
+
+    test('deleteCollection forbids deleting default collection', () async {
+      await expectLater(
+        repo.deleteCollection(kDefaultCollectionId, now: anchor),
+        throwsStateError,
+      );
+    });
+
+    test('deleteCollection migrates orphan shops into default collection without deleting shops',
+        () async {
+      final String colA = await repo.createCollection(
+        name: '公司午饭',
+        isWiki: true,
+      );
+      final String colB = await repo.createCollection(
+        name: '周末探店',
+        isWiki: false,
+      );
+
+      final String exclusiveShopId = await repo.createShop(
+        NewShopInput(
+          name: '独占小面',
+          status: ShopStatus.mustRevisit,
+          collectionIds: <String>[colA],
+        ),
+        now: anchor,
+      );
+      final String sharedShopId = await repo.createShop(
+        NewShopInput(
+          name: '多集合烤肉',
+          status: ShopStatus.mustRevisit,
+          collectionIds: <String>[colA, colB],
+        ),
+        now: anchor,
+      );
+
+      final int migrated = await repo.deleteCollection(
+        colA,
+        now: anchor.add(const Duration(minutes: 1)),
+      );
+      expect(migrated, 1);
+
+      final List<TasteCollection> cols = await repo.watchCollections().first;
+      expect(cols.any((TasteCollection c) => c.id == colA), isFalse);
+
+      final ShopAggregate? exclusive = await repo.watchShopById(exclusiveShopId).first;
+      expect(exclusive, isNotNull);
+      expect(
+        exclusive!.collections.map((TasteCollection c) => c.id).toList(),
+        <String>[kDefaultCollectionId],
+      );
+
+      final ShopAggregate? shared = await repo.watchShopById(sharedShopId).first;
+      expect(shared, isNotNull);
+      expect(
+        shared!.collections.map((TasteCollection c) => c.id).toList(),
+        <String>[colB],
+      );
+    });
+  });
 }
