@@ -187,4 +187,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('动效弹窗'), findsNothing);
   });
+
+  testWidgets('TasteChip constrains width and ellipsizes when maxWidth is set', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(
+        const TasteChip(
+          key: Key('long_model_chip'),
+          label: 'deepseek-ai/DeepSeek-V4.1-Flash-Super-Long-Model',
+          tone: TasteChipTone.softTint,
+          maxWidth: 148,
+        ),
+      ),
+    );
+
+    final Size chipSize = tester.getSize(find.byKey(const Key('long_model_chip')));
+    expect(chipSize.width, lessThanOrEqualTo(148));
+    final Text textWidget = tester.widget<Text>(
+      find.text('deepseek-ai/DeepSeek-V4.1-Flash-Super-Long-Model'),
+    );
+    expect(textWidget.maxLines, 1);
+    expect(textWidget.overflow, TextOverflow.ellipsis);
+  });
 }

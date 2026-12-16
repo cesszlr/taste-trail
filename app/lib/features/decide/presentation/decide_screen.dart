@@ -104,6 +104,16 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
     }
   }
 
+  static String _formatModelBadgeLabel(String model) {
+    final String trimmed = model.trim();
+    if (trimmed.isEmpty) return '配置 AI 模型';
+    final int slashIdx = trimmed.lastIndexOf('/');
+    if (slashIdx >= 0 && slashIdx < trimmed.length - 1) {
+      return trimmed.substring(slashIdx + 1);
+    }
+    return trimmed;
+  }
+
   List<ShopAggregate> _eligibleShopsInScope(
     List<ShopAggregate> allShops,
     String? collectionId,
@@ -325,19 +335,23 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
                     fontSize: 24,
                   ),
                 ),
-                TasteChip(
-                  key: const Key('decide_ai_config_chip'),
-                  label: llmConfig.isConfigured
-                      ? llmConfig.trimmedModel
-                      : '配置 AI 模型',
-                  selected: llmConfig.isConfigured,
-                  tone: TasteChipTone.softTint,
-                  fontSize: 12,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
+                const SizedBox(width: TasteTrailSpacing.md),
+                Flexible(
+                  child: TasteChip(
+                    key: const Key('decide_ai_config_chip'),
+                    label: llmConfig.isConfigured
+                        ? _formatModelBadgeLabel(llmConfig.trimmedModel)
+                        : '配置 AI 模型',
+                    selected: llmConfig.isConfigured,
+                    tone: TasteChipTone.softTint,
+                    fontSize: 12,
+                    maxWidth: 148,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    onTap: () => context.push('/settings/ai'),
                   ),
-                  onTap: () => context.push('/settings/ai'),
                 ),
               ],
             ),
@@ -932,135 +946,187 @@ class _RecommendationResultCard extends StatelessWidget {
               );
             }),
           ),
-          if (selected.reason.isNotEmpty) ...<Widget>[
-            const SizedBox(height: TasteTrailSpacing.sm),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(
-                horizontal: TasteTrailSpacing.md,
-                vertical: TasteTrailSpacing.sm,
-              ),
-              decoration: BoxDecoration(
-                color: c.brandTint,
-                borderRadius: BorderRadius.circular(TasteTrailSpacing.radiusSm),
-              ),
-              child: Text(
-                '推荐理由：${selected.reason}',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: c.brandTextOnTint,
-                  height: 1.4,
+          const SizedBox(height: TasteTrailSpacing.sm),
+          Builder(
+            builder: (BuildContext context) {
+              final ValueKey<String> activeKey = ValueKey<String>(
+                selected.aggregate.shop.id,
+              );
+              final Duration switchDuration = TasteTrailMotion.resolve(
+                context,
+                isDrawing
+                    ? const Duration(milliseconds: 60)
+                    : TasteTrailMotion.smooth,
+              );
+              final Duration reverseDuration = TasteTrailMotion.resolve(
+                context,
+                isDrawing
+                    ? const Duration(milliseconds: 45)
+                    : const Duration(milliseconds: 110),
+              );
+              return AnimatedSize(
+                duration: TasteTrailMotion.resolve(
+                  context,
+                  TasteTrailMotion.normal,
                 ),
-              ),
-            ),
-          ],
-          const SizedBox(height: TasteTrailSpacing.md),
-          AnimatedSwitcher(
-            duration: TasteTrailMotion.resolve(
-              context,
-              isDrawing
-                  ? const Duration(milliseconds: 60)
-                  : const Duration(milliseconds: 180),
-            ),
-            switchInCurve: TasteTrailMotion.easeOut,
-            switchOutCurve: TasteTrailMotion.easeOut,
-            transitionBuilder: (
-              Widget child,
-              Animation<double> animation,
-            ) {
-              if (isDrawing) {
-                return FadeTransition(opacity: animation, child: child);
-              }
-              return FadeTransition(
-                opacity: animation,
-                child: SlideTransition(
-                  position: Tween<Offset>(
-                    begin: const Offset(0, 0.03),
-                    end: Offset.zero,
-                  ).animate(animation),
-                  child: child,
+                curve: TasteTrailMotion.easeOut,
+                alignment: Alignment.topCenter,
+                clipBehavior: Clip.hardEdge,
+                child: AnimatedSwitcher(
+                  duration: switchDuration,
+                  reverseDuration: reverseDuration,
+                  switchInCurve: isDrawing
+                      ? TasteTrailMotion.easeOut
+                      : const Interval(
+                          0.18,
+                          1.0,
+                          curve: TasteTrailMotion.easeOut,
+                        ),
+                  switchOutCurve: Curves.easeInCubic,
+                  layoutBuilder: (
+                    Widget? currentChild,
+                    List<Widget> previousChildren,
+                  ) {
+                    return Stack(
+                      alignment: Alignment.topCenter,
+                      children: <Widget>[
+                        ...previousChildren,
+                        ?currentChild,
+                      ],
+                    );
+                  },
+                  transitionBuilder: (
+                    Widget child,
+                    Animation<double> animation,
+                  ) {
+                    final bool isIncoming = child.key == activeKey;
+                    if (isDrawing || !isIncoming) {
+                      return FadeTransition(opacity: animation, child: child);
+                    }
+                    return FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(
+                        position: Tween<Offset>(
+                          begin: const Offset(0, 0.035),
+                          end: Offset.zero,
+                        ).animate(animation),
+                        child: child,
+                      ),
+                    );
+                  },
+                  child: Column(
+                    key: activeKey,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      if (selected.reason.isNotEmpty) ...<Widget>[
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: TasteTrailSpacing.md,
+                            vertical: TasteTrailSpacing.sm,
+                          ),
+                          decoration: BoxDecoration(
+                            color: c.brandTint,
+                            borderRadius: BorderRadius.circular(
+                              TasteTrailSpacing.radiusSm,
+                            ),
+                          ),
+                          child: Text(
+                            '推荐理由：${selected.reason}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: c.brandTextOnTint,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: TasteTrailSpacing.md),
+                      ] else
+                        const SizedBox(height: TasteTrailSpacing.xs),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          TasteShopThumbnail(
+                            uri: selected.aggregate.coverPhotoUri,
+                            fallbackName: selected.aggregate.shop.name,
+                            category: selected.aggregate.shop.category,
+                            size: 80,
+                            borderRadius: TasteTrailSpacing.radiusMd,
+                          ),
+                          const SizedBox(width: TasteTrailSpacing.md),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Row(
+                                  children: <Widget>[
+                                    Expanded(
+                                      child: Text(
+                                        selected.aggregate.shop.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TasteTrailTypography.serif(
+                                          color: c.textPrimary,
+                                          fontSize: 17,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: TasteTrailSpacing.xs),
+                                    StatusStamp(
+                                      status: selected.aggregate.shop.status,
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: TasteTrailSpacing.xs),
+                                Text(
+                                  <String>[
+                                    if (selected.aggregate.shop.area.isNotEmpty)
+                                      selected.aggregate.shop.area,
+                                    if (selected.aggregate.shop.price != null)
+                                      '¥${selected.aggregate.shop.price}/人',
+                                    selected.aggregate.shop.status.isCheckedIn
+                                        ? '${selected.aggregate.daysSinceAnchor()}天未去'
+                                        : '种草${selected.aggregate.daysSinceAnchor()}天',
+                                  ].join(' · '),
+                                  style: TasteTrailTypography.mono(
+                                    color: c.brandTextOnTint,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                if (selected
+                                    .aggregate
+                                    .shop
+                                    .note
+                                    .isNotEmpty) ...<Widget>[
+                                  const SizedBox(height: TasteTrailSpacing.xs),
+                                  Text(
+                                    '“${selected.aggregate.shop.note}”',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: c.textSecondary,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: TasteTrailSpacing.md),
+                      DishBoardPair(
+                        mustOrder: selected.aggregate.shop.mustOrder,
+                        avoid: selected.aggregate.shop.avoid,
+                        maxItems: 2,
+                      ),
+                    ],
+                  ),
                 ),
               );
             },
-            child: Column(
-              key: ValueKey<String>(selected.aggregate.shop.id),
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    TasteShopThumbnail(
-                      uri: selected.aggregate.coverPhotoUri,
-                      fallbackName: selected.aggregate.shop.name,
-                      category: selected.aggregate.shop.category,
-                      size: 80,
-                      borderRadius: TasteTrailSpacing.radiusMd,
-                    ),
-                    const SizedBox(width: TasteTrailSpacing.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Row(
-                            children: <Widget>[
-                              Expanded(
-                                child: Text(
-                                  selected.aggregate.shop.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TasteTrailTypography.serif(
-                                    color: c.textPrimary,
-                                    fontSize: 17,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: TasteTrailSpacing.xs),
-                              StatusStamp(status: selected.aggregate.shop.status),
-                            ],
-                          ),
-                          const SizedBox(height: TasteTrailSpacing.xs),
-                          Text(
-                            <String>[
-                              if (selected.aggregate.shop.area.isNotEmpty)
-                                selected.aggregate.shop.area,
-                              if (selected.aggregate.shop.price != null)
-                                '¥${selected.aggregate.shop.price}/人',
-                              selected.aggregate.shop.status.isCheckedIn
-                                  ? '${selected.aggregate.daysSinceAnchor()}天未去'
-                                  : '种草${selected.aggregate.daysSinceAnchor()}天',
-                            ].join(' · '),
-                            style: TasteTrailTypography.mono(
-                              color: c.brandTextOnTint,
-                              fontSize: 12,
-                            ),
-                          ),
-                          if (selected.aggregate.shop.note.isNotEmpty) ...<Widget>[
-                            const SizedBox(height: TasteTrailSpacing.xs),
-                            Text(
-                              '“${selected.aggregate.shop.note}”',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: c.textSecondary,
-                                height: 1.4,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: TasteTrailSpacing.md),
-                DishBoardPair(
-                  mustOrder: selected.aggregate.shop.mustOrder,
-                  avoid: selected.aggregate.shop.avoid,
-                  maxItems: 2,
-                ),
-              ],
-            ),
           ),
           const SizedBox(height: TasteTrailSpacing.md),
           Row(

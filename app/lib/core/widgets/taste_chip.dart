@@ -24,6 +24,7 @@ class TasteChip extends StatelessWidget {
     this.onDelete,
     this.padding = const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
     this.fontSize = 12,
+    this.maxWidth,
   });
 
   final String label;
@@ -33,6 +34,7 @@ class TasteChip extends StatelessWidget {
   final VoidCallback? onDelete;
   final EdgeInsetsGeometry padding;
   final double fontSize;
+  final double? maxWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -86,9 +88,19 @@ class TasteChip extends StatelessWidget {
       height: 1.15,
     );
 
+    final Widget labelWidget = maxWidth == null
+        ? Text(label)
+        : Text(
+            label,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+          );
+
     final Widget content = AnimatedContainer(
       duration: duration,
       curve: TasteTrailMotion.easeOut,
+      constraints: maxWidth == null ? null : BoxConstraints(maxWidth: maxWidth!),
       padding: padding,
       decoration: BoxDecoration(
         color: bg,
@@ -100,11 +112,14 @@ class TasteChip extends StatelessWidget {
         curve: TasteTrailMotion.easeOut,
         style: labelStyle,
         child: onDelete == null
-            ? Text(label)
+            ? labelWidget
             : Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Text(label),
+                  if (maxWidth == null)
+                    labelWidget
+                  else
+                    Flexible(child: labelWidget),
                   const SizedBox(width: 4),
                   GestureDetector(
                     onTap: onDelete,

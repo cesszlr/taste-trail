@@ -322,4 +322,50 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
+
+  testWidgets(
+    'Chinese localization for text menu, compact long AI model chip, and smooth pick switching',
+    (WidgetTester tester) async {
+      final _FakeAiRecommenderService fakeAi = _FakeAiRecommenderService();
+      final AppDatabase db = await pumpTasteTrailApp(
+        tester,
+        initialPrefs: const <String, Object>{
+          'taste_trail_llm_base_url': 'https://api.siliconflow.cn/v1',
+          'taste_trail_llm_api_key': 'sk-mock-key-1234',
+          'taste_trail_llm_model': 'deepseek-ai/DeepSeek-V4.1-Flash',
+        },
+        fakeAiService: fakeAi,
+      );
+
+      await tester.tap(find.text('吃什么'));
+      await tester.pumpAndSettle();
+
+      // 1. Verify Chinese localization is active (Paste/Copy menu uses 中文).
+      final BuildContext ctx = tester.element(find.text('今天吃什么'));
+      expect(MaterialLocalizations.of(ctx).pasteButtonLabel, '粘贴');
+      expect(MaterialLocalizations.of(ctx).copyButtonLabel, '复制');
+
+      // 2. Verify long model name strips org prefix and stays compact.
+      final Finder chipFinder = find.byKey(const Key('decide_ai_config_chip'));
+      expect(chipFinder, findsOneWidget);
+      expect(find.text('DeepSeek-V4.1-Flash'), findsOneWidget);
+      expect(tester.getSize(chipFinder).width, lessThanOrEqualTo(148));
+
+      // 3. Trigger AI recommendation and switch between picks smoothly.
+      await tester.tap(find.byKey(const Key('decide_recommend_button')));
+      await pumpDrift(tester, cycles: 5);
+      await tester.pumpAndSettle();
+
+      final Finder secondPickRole = find.text('久违老店').first;
+      await tester.tap(secondPickRole);
+      await tester.pump(const Duration(milliseconds: 120));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('推荐理由：'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.runAsync(() => db.close());
+    },
+    timeout: const Timeout(Duration(seconds: 25)),
+  );
 }
