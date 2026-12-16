@@ -17,6 +17,8 @@ class TasteTextField extends StatelessWidget {
     this.onChanged,
     this.onSubmitted,
     this.suffixIcon,
+    this.obscureText = false,
+    this.autocorrect = true,
     this.contentPadding = const EdgeInsets.symmetric(
       horizontal: 11,
       vertical: 9,
@@ -35,6 +37,8 @@ class TasteTextField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final Widget? suffixIcon;
+  final bool obscureText;
+  final bool autocorrect;
   final EdgeInsetsGeometry contentPadding;
 
   @override
@@ -61,6 +65,8 @@ class TasteTextField extends StatelessWidget {
           focusNode: focusNode,
           keyboardType: keyboardType,
           maxLength: maxLength,
+          obscureText: obscureText,
+          autocorrect: autocorrect,
           onChanged: onChanged,
           onSubmitted: onSubmitted,
           style:

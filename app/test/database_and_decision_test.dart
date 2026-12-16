@@ -1,12 +1,18 @@
+import 'dart:math';
+
+import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:taste_trail/core/database/app_database.dart';
 import 'package:taste_trail/core/database/shop_status.dart';
 import 'package:taste_trail/core/lbs/geo_models.dart';
-import 'package:taste_trail/core/llm/decision_query.dart';
-import 'package:taste_trail/core/llm/llm_intent_parser.dart';
-import 'package:taste_trail/core/llm/local_rule_intent_parser.dart';
-import 'package:taste_trail/features/decide/domain/decision_engine.dart';
+import 'package:taste_trail/core/llm/ai_recommendation_models.dart';
+import 'package:taste_trail/core/llm/ai_recommender_service.dart';
+import 'package:taste_trail/core/llm/llm_config.dart';
+import 'package:taste_trail/core/llm/llm_config_provider.dart';
+import 'package:taste_trail/core/llm/shop_context_builder.dart';
 import 'package:taste_trail/features/library/data/shop_repository.dart';
 import 'package:taste_trail/features/library/domain/shop_aggregate.dart';
 
@@ -161,7 +167,7 @@ void main() {
     });
   });
 
-  group('DecisionEngine four-tier fallback', () {
+  group('ShopContextBuilder & AI recommender', () {
     late AppDatabase db;
     late DriftShopRepository repo;
     final DateTime anchor = DateTime(2026, 12, 14, 12);
@@ -176,108 +182,169 @@ void main() {
       await db.close();
     });
 
-    test('permanently excludes avoided shops and ranks mustRevisit by decay',
+    test('permanently excludes avoided shops and scopes by collection',
         () async {
       final List<ShopAggregate> shops = await repo.watchAllShops().first;
-      final DecisionResult result = DecisionEngine.recommend(
+      final BuiltShopContext allCtx = ShopContextBuilder.build(
         allShops: shops,
-        query: const DecisionQuery(),
         now: anchor,
+        random: Random(42),
       );
 
       expect(
-        result.candidates.any(
-          (DecisionCandidate c) => c.aggregate.shop.status == ShopStatus.avoided,
+        allCtx.entries.any(
+          (IndexedShopEntry e) => e.aggregate.shop.status == ShopStatus.avoided,
         ),
         isFalse,
       );
-      expect(result.candidates.length, 3);
-      // 老陈记潮汕鲜牛肉 (65d) > 阿婆老灶牛腩煲 (42d) > 炭火屋·鸟金 (28d)
-      expect(result.candidates.first.aggregate.shop.id, 'shop-hotpot');
-    });
+      expect(allCtx.entries.length, 5);
+      expect(allCtx.promptText, contains('#1 |'));
+      expect(allCtx.promptText, contains('必二刷'));
 
-    test('falls back to Tier 2 relaxed budget and casual shops', () async {
-      final List<ShopAggregate> shops = await repo.watchAllShops().first;
-      final DecisionResult result = DecisionEngine.recommend(
+      final BuiltShopContext weekendCtx = ShopContextBuilder.build(
         allShops: shops,
-        query: const DecisionQuery(maxPrice: 50),
+        collectionId: 'col-weekend',
         now: anchor,
+        random: Random(42),
       );
-
-      expect(result.tierUsed, DecisionTier.tier2RelaxedRecall);
-      // 山雀烘焙所 (¥42, casual) and 阿婆老灶 (¥58 <= 50*1.2=60) are eligible
       expect(
-        result.candidates.map((c) => c.aggregate.shop.id),
-        containsAll(<String>['shop-croissant', 'shop-brisket']),
-      );
-    });
-
-    test('falls back to Tier 4 when nothing matches', () async {
-      final List<ShopAggregate> shops = await repo.watchAllShops().first;
-      final DecisionResult result = DecisionEngine.recommend(
-        allShops: shops,
-        query: const DecisionQuery(
-          categories: <String>['云南野生菌火锅'],
-          maxPrice: 30,
+        weekendCtx.entries.every(
+          (IndexedShopEntry e) =>
+              e.aggregate.collections.any((c) => c.id == 'col-weekend'),
         ),
-        now: anchor,
+        isTrue,
       );
-
-      expect(result.tierUsed, DecisionTier.tier4ExternalFallback);
-      expect(result.isZeroMatch, isTrue);
-      expect(result.suggestedDirections, contains('云南野生菌火锅'));
     });
 
-    test('matches shop tags in DecisionEngine keyword recall', () async {
-      final List<ShopAggregate> shops = await repo.watchAllShops().first;
-      final DecisionResult result = DecisionEngine.recommend(
-        allShops: shops,
-        query: const DecisionQuery(keywords: <String>['深夜食堂']),
-        now: anchor,
-      );
-
-      expect(result.candidates, isNotEmpty);
-      expect(result.candidates.first.aggregate.shop.id, 'shop-yakitori');
-    });
-  });
-
-  group('LLM intent parser & geo transform', () {
-    test('extractJsonFromResponse handles markdown fenced JSON', () {
-      final Map<String, dynamic> parsed =
-          OpenAiCompatibleIntentParser.extractJsonFromResponse(<String, dynamic>{
-        'choices': <Map<String, dynamic>>[
-          <String, dynamic>{
-            'message': <String, dynamic>{
-              'content': '```json\n{"maxPrice": 60, "flavors": ["热乎", "不辣"]}\n```',
-            },
-          },
-        ],
-      });
-      final DecisionQuery query = DecisionQuery.fromJson(parsed);
-      expect(query.maxPrice, 60);
-      expect(query.flavors, <String>['热乎', '不辣']);
-    });
-
-    test('LocalRuleIntentParser parses budget, flavor, days and OpenAI falls back',
+    test('marks excluded shops, respects maxShops cap, and shuffles order',
         () async {
-      const LocalRuleIntentParser local = LocalRuleIntentParser();
-      final DecisionQuery parsed = await local.parse(
-        '想吃点热乎的、不辣、人均60以内、30天没去的粤菜',
+      final List<ShopAggregate> shops = await repo.watchAllShops().first;
+      final BuiltShopContext ctx = ShopContextBuilder.build(
+        allShops: shops,
+        excludeShopIds: const <String>{'shop-hotpot'},
+        now: anchor,
+        random: Random(7),
       );
-      expect(parsed.maxPrice, 60);
-      expect(parsed.flavors, containsAll(<String>['热乎', '不辣']));
-      expect(parsed.minDaysAgo, 30);
-      expect(parsed.categories, contains('粤菜'));
-      expect(parsed.usedLocalFallback, isTrue);
 
-      final OpenAiCompatibleIntentParser remoteWithoutKey =
-          OpenAiCompatibleIntentParser(apiKey: '');
-      final DecisionQuery fallbackResult =
-          await remoteWithoutKey.parse('人均50以内不辣火锅');
-      expect(fallbackResult.maxPrice, 50);
-      expect(fallbackResult.flavors, contains('不辣'));
-      expect(fallbackResult.categories, contains('火锅'));
-      expect(fallbackResult.usedLocalFallback, isTrue);
+      final IndexedShopEntry hotpotEntry = ctx.entries.firstWhere(
+        (IndexedShopEntry e) => e.aggregate.shop.id == 'shop-hotpot',
+      );
+      expect(hotpotEntry.line, contains('[本轮已推]'));
+
+      final BuiltShopContext capped = ShopContextBuilder.build(
+        allShops: shops,
+        maxShops: 2,
+        now: anchor,
+        random: Random(7),
+      );
+      expect(capped.entries.length, 2);
+      expect(capped.totalEligible, 5);
+    });
+
+    test('parses fenced/wrapped JSON and filters hallucinated or duplicate indexes',
+        () async {
+      final List<ShopAggregate> shops = await repo.watchAllShops().first;
+      final BuiltShopContext ctx = ShopContextBuilder.build(
+        allShops: shops,
+        now: anchor,
+        random: Random(1),
+      );
+
+      final Map<String, dynamic> decoded =
+          OpenAiCompatibleRecommenderService.extractJsonFromResponse(
+        <String, dynamic>{
+          'choices': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'message': <String, dynamic>{
+                'content':
+                    '好的，为你精选如下：\n```json\n{"summary": "降温适合暖胃老店", "picks": [{"index": 1, "role": "稳妥熟店", "reason": "久未回访的必二刷"}, {"index": 1, "role": "重复项", "reason": "应去重"}, {"index": 999, "role": "幻觉店", "reason": "应过滤"}, {"index": "#2", "role": "惊喜探索", "reason": "换换口味"}], "suggestedDirections": ["潮汕火锅", "粤菜砂锅"]}\n```',
+              },
+            },
+          ],
+        },
+      );
+
+      final AiRecommendationResult result =
+          OpenAiCompatibleRecommenderService.parseRecommendationPayload(
+        decoded,
+        indexMap: ctx.indexMap,
+        totalEligible: ctx.totalEligible,
+      );
+
+      expect(result.summary, '降温适合暖胃老店');
+      expect(result.picks.length, 2);
+      expect(result.picks[0].aggregate.shop.id, ctx.indexMap[1]!.shop.id);
+      expect(result.picks[0].roleLabel, '稳妥熟店');
+      expect(result.picks[1].aggregate.shop.id, ctx.indexMap[2]!.shop.id);
+      expect(result.suggestedDirections, <String>['潮汕火锅', '粤菜砂锅']);
+    });
+
+    test('throws notConfigured when API key is missing and maps Dio errors',
+        () async {
+      final List<ShopAggregate> shops = await repo.watchAllShops().first;
+      final OpenAiCompatibleRecommenderService service =
+          OpenAiCompatibleRecommenderService(config: const LlmConfig());
+
+      await expectLater(
+        () => service.recommend(AiRecommendationRequest(allShops: shops)),
+        throwsA(
+          isA<AiRecommendException>().having(
+            (AiRecommendException e) => e.type,
+            'type',
+            AiRecommendErrorType.notConfigured,
+          ),
+        ),
+      );
+
+      final AiRecommendException authErr =
+          OpenAiCompatibleRecommenderService.mapDioException(
+        DioException(
+          requestOptions: RequestOptions(path: '/chat/completions'),
+          response: Response<dynamic>(
+            requestOptions: RequestOptions(path: '/chat/completions'),
+            statusCode: 401,
+          ),
+          type: DioExceptionType.badResponse,
+        ),
+      );
+      expect(authErr.type, AiRecommendErrorType.auth);
+
+      final AiRecommendException rateErr =
+          OpenAiCompatibleRecommenderService.mapDioException(
+        DioException(
+          requestOptions: RequestOptions(path: '/chat/completions'),
+          response: Response<dynamic>(
+            requestOptions: RequestOptions(path: '/chat/completions'),
+            statusCode: 429,
+          ),
+          type: DioExceptionType.badResponse,
+        ),
+      );
+      expect(rateErr.type, AiRecommendErrorType.rateLimit);
+    });
+
+    test('LlmConfigController persists and clears configuration', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final ProviderContainer container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      expect(container.read(llmConfigControllerProvider).isConfigured, isFalse);
+
+      await container.read(llmConfigControllerProvider.notifier).save(
+            const LlmConfig(
+              baseUrl: 'https://api.openai.com/v1/',
+              apiKey: 'sk-test-1234567890',
+              model: 'gpt-4o-mini',
+            ),
+          );
+
+      final LlmConfig saved = container.read(llmConfigControllerProvider);
+      expect(saved.isConfigured, isTrue);
+      expect(saved.baseUrl, 'https://api.openai.com/v1');
+      expect(saved.maskedApiKey, 'sk-t••••7890');
+
+      await container.read(llmConfigControllerProvider.notifier).clear();
+      expect(container.read(llmConfigControllerProvider).isConfigured, isFalse);
     });
 
     test('CoordTransform shifts WGS-84 inside China to GCJ-02', () {

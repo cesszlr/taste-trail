@@ -1,10 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/config/app_env.dart';
 import '../../../core/database/shop_status.dart';
+import '../../../core/llm/llm_config.dart';
+import '../../../core/llm/llm_config_provider.dart';
 import '../../../core/theme/taste_trail_theme.dart';
 import '../../../core/theme/theme_mode_provider.dart';
 import '../../../core/widgets/widgets.dart';
@@ -288,6 +291,7 @@ class MineScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final TasteTrailColors c = context.ttColors;
     final ThemeMode themeMode = ref.watch(appThemeModeProvider);
+    final LlmConfig llmConfig = ref.watch(llmConfigControllerProvider);
     final List<ShopAggregate> shops =
         ref.watch(allShopsProvider).value ?? const <ShopAggregate>[];
     final List<TasteCollection> collections =
@@ -407,6 +411,66 @@ class MineScreen extends ConsumerWidget {
                             .setMode(ThemeMode.system),
                       ),
                     ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: TasteTrailSpacing.md),
+            TasteCard(
+              key: const Key('mine_ai_settings_card'),
+              padding: const EdgeInsets.all(TasteTrailSpacing.md),
+              onTap: () => context.push('/settings/ai'),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Row(
+                          children: <Widget>[
+                            Text(
+                              'AI 推荐模型',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: c.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(width: TasteTrailSpacing.sm),
+                            TasteChip(
+                              label: llmConfig.isConfigured ? '已配置' : '未配置',
+                              tone: llmConfig.isConfigured
+                                  ? TasteChipTone.softTint
+                                  : TasteChipTone.tinted,
+                              selected: llmConfig.isConfigured,
+                              fontSize: 11,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: TasteTrailSpacing.xs),
+                        Text(
+                          llmConfig.isConfigured
+                              ? '${llmConfig.trimmedModel} · ${llmConfig.maskedApiKey}'
+                              : '配置接口与 API Key，开启「今天吃什么」AI 智能推荐',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: c.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: TasteTrailSpacing.sm),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 20,
+                    color: c.textMuted,
                   ),
                 ],
               ),
@@ -607,12 +671,6 @@ class MineScreen extends ConsumerWidget {
                       label: '高德 Web POI 服务',
                       configured: AppEnv.hasAmapKey,
                       hint: 'AMAP_WEB_KEY',
-                    ),
-                    const SizedBox(height: TasteTrailSpacing.xs),
-                    _EnvRow(
-                      label: '云端 LLM 意图解析 (${AppEnv.llmModel})',
-                      configured: AppEnv.hasLlmKey,
-                      hint: 'LLM_API_KEY / LLM_BASE_URL',
                     ),
                   ],
                 ),

@@ -9,50 +9,50 @@ part of 'llm_provider.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 
-@ProviderFor(intentParserService)
-final intentParserServiceProvider = IntentParserServiceProvider._();
+@ProviderFor(aiRecommenderService)
+final aiRecommenderServiceProvider = AiRecommenderServiceProvider._();
 
-final class IntentParserServiceProvider
+final class AiRecommenderServiceProvider
     extends
         $FunctionalProvider<
-          IntentParserService,
-          IntentParserService,
-          IntentParserService
+          AiRecommenderService,
+          AiRecommenderService,
+          AiRecommenderService
         >
-    with $Provider<IntentParserService> {
-  IntentParserServiceProvider._()
+    with $Provider<AiRecommenderService> {
+  AiRecommenderServiceProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
-        name: r'intentParserServiceProvider',
+        name: r'aiRecommenderServiceProvider',
         isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
 
   @override
-  String debugGetCreateSourceHash() => _$intentParserServiceHash();
+  String debugGetCreateSourceHash() => _$aiRecommenderServiceHash();
 
   @$internal
   @override
-  $ProviderElement<IntentParserService> $createElement(
+  $ProviderElement<AiRecommenderService> $createElement(
     $ProviderPointer pointer,
   ) => $ProviderElement(pointer);
 
   @override
-  IntentParserService create(Ref ref) {
-    return intentParserService(ref);
+  AiRecommenderService create(Ref ref) {
+    return aiRecommenderService(ref);
   }
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(IntentParserService value) {
+  Override overrideWithValue(AiRecommenderService value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<IntentParserService>(value),
+      providerOverride: $SyncValueProvider<AiRecommenderService>(value),
     );
   }
 }
 
-String _$intentParserServiceHash() =>
-    r'a72d9d953d3bcf733ed65a53de30d705be7dcaeb';
+String _$aiRecommenderServiceHash() =>
+    r'3a7b5a6d102f706660ff351b4e2394136a1a7e9b';

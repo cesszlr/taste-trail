@@ -6,6 +6,50 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:taste_trail/app/app.dart';
 import 'package:taste_trail/core/database/app_database.dart';
 import 'package:taste_trail/core/database/database_provider.dart';
+import 'package:taste_trail/core/database/shop_status.dart';
+import 'package:taste_trail/core/llm/ai_recommendation_models.dart';
+import 'package:taste_trail/core/llm/ai_recommender_service.dart';
+import 'package:taste_trail/core/llm/llm_config.dart';
+import 'package:taste_trail/core/llm/llm_provider.dart';
+import 'package:taste_trail/features/library/domain/shop_aggregate.dart';
+
+class _FakeAiRecommenderService implements AiRecommenderService {
+  final List<AiRecommendationRequest> requests = <AiRecommendationRequest>[];
+
+  @override
+  Future<AiRecommendationResult> recommend(
+    AiRecommendationRequest request,
+  ) async {
+    requests.add(request);
+    final List<ShopAggregate> eligible = request.allShops
+        .where((ShopAggregate agg) => agg.shop.status != ShopStatus.avoided)
+        .toList(growable: false);
+    final List<AiRecommendedPick> picks = eligible
+        .take(request.limit)
+        .toList(growable: false)
+        .asMap()
+        .entries
+        .map(
+          (MapEntry<int, ShopAggregate> entry) => AiRecommendedPick(
+            aggregate: entry.value,
+            roleLabel: entry.key == 0 ? '稳妥熟店' : '久违老店',
+            reason: '结合你的口味与回访天数精选',
+          ),
+        )
+        .toList(growable: false);
+
+    return AiRecommendationResult(
+      picks: picks,
+      summary: 'AI 已结合你的食迹挑出 ${picks.length} 家好店',
+      eligibleShopCount: eligible.length,
+    );
+  }
+
+  @override
+  Future<String> testConnection(LlmConfig config) async {
+    return '连接成功（${config.trimmedModel}）';
+  }
+}
 
 void main() {
   Future<void> pumpDrift(WidgetTester tester, {int cycles = 5}) async {
@@ -17,8 +61,12 @@ void main() {
     }
   }
 
-  Future<AppDatabase> pumpTasteTrailApp(WidgetTester tester) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
+  Future<AppDatabase> pumpTasteTrailApp(
+    WidgetTester tester, {
+    Map<String, Object> initialPrefs = const <String, Object>{},
+    AiRecommenderService? fakeAiService,
+  }) async {
+    SharedPreferences.setMockInitialValues(initialPrefs);
     late AppDatabase db;
     await tester.runAsync(() async {
       db = AppDatabase(NativeDatabase.memory());
@@ -29,6 +77,8 @@ void main() {
       ProviderScope(
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
+          if (fakeAiService != null)
+            aiRecommenderServiceProvider.overrideWithValue(fakeAiService),
         ],
         child: const TasteTrailApp(),
       ),
@@ -50,12 +100,13 @@ void main() {
       await tester.tap(find.text('吃什么'));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('今天吃什么'), findsOneWidget);
-      expect(find.text('预览 0 匹配兜底'), findsOneWidget);
-      expect(find.text('红榜必点'), findsOneWidget);
+      expect(find.text('先配置你的 AI 模型'), findsOneWidget);
+      expect(find.byKey(const Key('decide_go_configure_button')), findsOneWidget);
 
       await tester.tap(find.text('我的'));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('外观主题'), findsOneWidget);
+      expect(find.text('AI 推荐模型'), findsOneWidget);
       expect(find.text('+ 新建集合'), findsOneWidget);
 
       await tester.tap(find.text('+ 记一家'));
@@ -73,7 +124,16 @@ void main() {
   testWidgets(
     'Library search by dish, scenario preset navigation, detail checkin & delete',
     (WidgetTester tester) async {
-      final AppDatabase db = await pumpTasteTrailApp(tester);
+      final _FakeAiRecommenderService fakeAi = _FakeAiRecommenderService();
+      final AppDatabase db = await pumpTasteTrailApp(
+        tester,
+        initialPrefs: const <String, Object>{
+          'taste_trail_llm_base_url': 'https://api.deepseek.com/v1',
+          'taste_trail_llm_api_key': 'sk-mock-key-1234',
+          'taste_trail_llm_model': 'deepseek-chat',
+        },
+        fakeAiService: fakeAi,
+      );
 
       // 1. Top bar search by dish name ('吊龙' -> '老陈记潮汕鲜牛肉').
       await tester.tap(find.byKey(const Key('library_search_toggle')));

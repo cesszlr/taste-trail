@@ -6,6 +6,7 @@ import '../core/widgets/taste_trail_bottom_nav.dart';
 import '../features/decide/presentation/decide_screen.dart';
 import '../features/library/presentation/library_screen.dart';
 import '../features/log_entry/presentation/quick_log_sheet.dart';
+import '../features/mine/presentation/ai_settings_screen.dart';
 import '../features/mine/presentation/mine_screen.dart';
 import '../features/shop_detail/presentation/shop_detail_screen.dart';
 import '../features/shop_map/domain/shop_map_filter.dart';
@@ -72,6 +73,11 @@ GoRouter appRouter(Ref ref) {
               : const ShopMapInitialArgs();
           return ShopMapScreen(initialArgs: args);
         },
+      ),
+      GoRoute(
+        path: '/settings/ai',
+        builder: (BuildContext context, GoRouterState state) =>
+            const AiSettingsScreen(),
       ),
     ],
   );
