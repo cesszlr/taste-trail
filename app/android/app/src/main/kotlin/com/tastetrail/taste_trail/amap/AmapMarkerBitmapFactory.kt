@@ -16,7 +16,7 @@ import kotlin.math.ceil
 import kotlin.math.max
 
 /**
- * Renders TasteTrail-styled status markers (must_revisit / casual / wishlist / avoided)
+ * Renders TasteTrail-styled status markers (mustRevisit / casual / wishlist / triedOnce / avoided)
  * with optional selected-state enlargement and floating name pill.
  */
 class AmapMarkerBitmapFactory(context: Context) {
@@ -162,6 +162,7 @@ class AmapMarkerBitmapFactory(context: Context) {
             "mustRevisit" -> if (isDark) Color.parseColor("#E5B869") else Color.parseColor("#D96B27")
             "casual" -> if (isDark) Color.parseColor("#C69749") else Color.parseColor("#7A4424")
             "wishlist" -> if (isDark) Color.parseColor("#E5B869") else Color.parseColor("#D96B27")
+            "triedOnce" -> if (isDark) Color.parseColor("#A39A91") else Color.parseColor("#7A5C48")
             "avoided" -> if (isDark) Color.parseColor("#948D85") else Color.parseColor("#856F5E")
             else -> if (isDark) Color.parseColor("#E5B869") else Color.parseColor("#D96B27")
         }

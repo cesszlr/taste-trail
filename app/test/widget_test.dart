@@ -6,7 +6,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:taste_trail/app/app.dart';
 import 'package:taste_trail/core/database/app_database.dart';
 import 'package:taste_trail/core/database/database_provider.dart';
-import 'package:taste_trail/core/database/shop_status.dart';
 import 'package:taste_trail/core/llm/ai_recommendation_models.dart';
 import 'package:taste_trail/core/llm/ai_recommender_service.dart';
 import 'package:taste_trail/core/llm/llm_config.dart';
@@ -22,7 +21,7 @@ class _FakeAiRecommenderService implements AiRecommenderService {
   ) async {
     requests.add(request);
     final List<ShopAggregate> eligible = request.allShops
-        .where((ShopAggregate agg) => agg.shop.status != ShopStatus.avoided)
+        .where((ShopAggregate agg) => agg.shop.status.isRecommendable)
         .toList(growable: false);
     final List<AiRecommendedPick> picks = eligible
         .take(request.limit)

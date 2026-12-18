@@ -29,10 +29,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
   static const List<(String, ShopStatus?)> _statusTabs = <(String, ShopStatus?)>[
     ('全部', null),
-    ('必二刷', ShopStatus.mustRevisit),
-    ('顺路', ShopStatus.casual),
+    ('心头好', ShopStatus.mustRevisit),
+    ('可再去', ShopStatus.casual),
     ('想去', ShopStatus.wishlist),
-    ('已拔草', ShopStatus.avoided),
+    ('止于一刷', ShopStatus.triedOnce),
+    ('不再去', ShopStatus.avoided),
   ];
 
   final TextEditingController _searchController = TextEditingController();

@@ -171,7 +171,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('shop_map_preview_pager')), findsNothing);
 
-      // 4. Switching to "已拔草" filter updates visible count without crashing.
+      // 4. Switching to "不再去" filter updates visible count without crashing.
       await tester.tap(find.byKey(const Key('map_status_avoided')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('shop_map_count_label')), findsOneWidget);

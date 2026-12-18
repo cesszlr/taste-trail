@@ -60,6 +60,7 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet>
   static const List<ShopStatus> _statusOrder = <ShopStatus>[
     ShopStatus.mustRevisit,
     ShopStatus.casual,
+    ShopStatus.triedOnce,
     ShopStatus.avoided,
     ShopStatus.wishlist,
   ];
@@ -1284,11 +1285,10 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet>
                     style: TextStyle(fontSize: 12, color: c.textMuted),
                   ),
                   const SizedBox(height: TasteTrailSpacing.sm),
-                  Row(
-                    children: List<Widget>.generate(_statusOrder.length, (
-                      int i,
-                    ) {
-                      final ShopStatus st = _statusOrder[i];
+                  Wrap(
+                    spacing: TasteTrailSpacing.sm,
+                    runSpacing: TasteTrailSpacing.sm,
+                    children: _statusOrder.map((ShopStatus st) {
                       final bool active = _status == st;
                       final (Color bg, Color fg, Color? border) = active
                           ? switch (st) {
@@ -1302,50 +1302,50 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet>
                                 Colors.white,
                                 null,
                               ),
+                              ShopStatus.triedOnce => (
+                                c.textSecondary,
+                                Colors.white,
+                                null,
+                              ),
                               ShopStatus.wishlist => (
                                 c.brandTint,
                                 c.brandTextOnTint,
                                 c.brandPrimary,
                               ),
                               ShopStatus.avoided => (
-                                c.textSecondary,
+                                c.textMuted,
                                 Colors.white,
                                 null,
                               ),
                             }
                           : (c.bgElevated, c.textSecondary, null);
-                      return Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.only(
-                            left: i == 0 ? 0 : TasteTrailSpacing.sm,
+                      return GestureDetector(
+                        onTap: () => setState(() => _status = st),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
                           ),
-                          child: GestureDetector(
-                            onTap: () => setState(() => _status = st),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: bg,
-                                borderRadius: BorderRadius.circular(
-                                  TasteTrailSpacing.radiusSm,
-                                ),
-                                border: border != null
-                                    ? Border.all(color: border, width: 1)
-                                    : null,
-                              ),
-                              child: Text(
-                                st.compactLabel,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: fg,
-                                ),
-                              ),
+                          decoration: BoxDecoration(
+                            color: bg,
+                            borderRadius: BorderRadius.circular(
+                              TasteTrailSpacing.radiusSm,
+                            ),
+                            border: border != null
+                                ? Border.all(color: border, width: 1)
+                                : null,
+                          ),
+                          child: Text(
+                            st.compactLabel,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: fg,
                             ),
                           ),
                         ),
                       );
-                    }),
+                    }).toList(growable: false),
                   ),
                   if (collections.isNotEmpty) ...<Widget>[
                     const SizedBox(height: TasteTrailSpacing.lg),

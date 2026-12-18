@@ -16,7 +16,7 @@ class DecayBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final TasteTrailColors c = context.ttColors;
-    if (status == ShopStatus.avoided) {
+    if (!status.isRecommendable) {
       return const SizedBox.shrink();
     }
 

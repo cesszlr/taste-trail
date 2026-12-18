@@ -135,7 +135,7 @@ class ShopSummaryCard extends StatelessWidget {
               ),
             ],
           ),
-          if (shop.status != ShopStatus.avoided) ...<Widget>[
+          if (shop.status.isRecommendable) ...<Widget>[
             const SizedBox(height: TasteTrailSpacing.sm),
             DecayBar(status: shop.status, days: daysAgo),
           ],

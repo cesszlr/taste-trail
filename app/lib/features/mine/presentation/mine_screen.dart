@@ -363,7 +363,7 @@ class MineScreen extends ConsumerWidget {
             const SizedBox(height: TasteTrailSpacing.lg),
             Row(
               children: <Widget>[
-                Expanded(child: _StatCard(label: '必二刷', value: '$mustCount')),
+                Expanded(child: _StatCard(label: '心头好', value: '$mustCount')),
                 const SizedBox(width: TasteTrailSpacing.sm),
                 Expanded(child: _StatCard(label: '想吃清单', value: '$wishCount')),
                 const SizedBox(width: TasteTrailSpacing.sm),

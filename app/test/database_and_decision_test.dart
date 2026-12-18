@@ -110,7 +110,7 @@ void main() {
           collectionIds: <String>['col-private', 'col-weekend'],
           mustOrder: <String>['响油鳝丝', '红烧肉'],
           avoid: <String>['清炒时蔬'],
-          note: '转正后升级必二刷',
+          note: '转正后升级心头好',
           photoUris: <String>['assets/seed/brisket.jpg'],
         ),
         now: anchor,
@@ -199,7 +199,39 @@ void main() {
       );
       expect(allCtx.entries.length, 5);
       expect(allCtx.promptText, contains('#1 |'));
-      expect(allCtx.promptText, contains('必二刷'));
+      expect(allCtx.promptText, contains('心头好'));
+
+      // Verify `triedOnce` (止于一刷) is checked-in, shows no decay bar, and is excluded from recommendations.
+      expect(ShopStatus.triedOnce.isCheckedIn, isTrue);
+      expect(ShopStatus.triedOnce.showsDecayBar, isFalse);
+      expect(ShopStatus.triedOnce.isRecommendable, isFalse);
+
+      await repo.createShop(
+        const NewShopInput(
+          name: '某高端法餐',
+          category: '西餐',
+          area: '静安',
+          status: ShopStatus.triedOnce,
+          price: 520,
+          note: '味道还行但性价比不高，体验一次刚好',
+          collectionIds: <String>['col-private'],
+        ),
+        now: anchor,
+      );
+      final List<ShopAggregate> updatedShops = await repo.watchAllShops().first;
+      final BuiltShopContext updatedCtx = ShopContextBuilder.build(
+        allShops: updatedShops,
+        now: anchor,
+        random: Random(42),
+      );
+      expect(
+        updatedCtx.entries.any(
+          (IndexedShopEntry e) =>
+              e.aggregate.shop.status == ShopStatus.triedOnce,
+        ),
+        isFalse,
+      );
+      expect(updatedCtx.entries.length, 5);
 
       final BuiltShopContext weekendCtx = ShopContextBuilder.build(
         allShops: shops,
@@ -257,7 +289,7 @@ void main() {
             <String, dynamic>{
               'message': <String, dynamic>{
                 'content':
-                    '好的，为你精选如下：\n```json\n{"summary": "降温适合暖胃老店", "picks": [{"index": 1, "role": "稳妥熟店", "reason": "久未回访的必二刷"}, {"index": 1, "role": "重复项", "reason": "应去重"}, {"index": 999, "role": "幻觉店", "reason": "应过滤"}, {"index": "#2", "role": "惊喜探索", "reason": "换换口味"}], "suggestedDirections": ["潮汕火锅", "粤菜砂锅"]}\n```',
+                    '好的，为你精选如下：\n```json\n{"summary": "降温适合暖胃老店", "picks": [{"index": 1, "role": "稳妥熟店", "reason": "久未回访的心头好"}, {"index": 1, "role": "重复项", "reason": "应去重"}, {"index": 999, "role": "幻觉店", "reason": "应过滤"}, {"index": "#2", "role": "惊喜探索", "reason": "换换口味"}], "suggestedDirections": ["潮汕火锅", "粤菜砂锅"]}\n```',
               },
             },
           ],

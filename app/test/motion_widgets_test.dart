@@ -113,6 +113,12 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text(ShopStatus.mustRevisit.label), findsOneWidget);
+
+    await tester.pumpWidget(
+      _wrap(const StatusStamp(status: ShopStatus.triedOnce)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(ShopStatus.triedOnce.label), findsOneWidget);
   });
 
   testWidgets('DishBoardPair animates inline add input inside IntrinsicHeight', (

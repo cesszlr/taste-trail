@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/database/shop_status.dart';
 import '../../../core/lbs/amap_lbs_service.dart';
 import '../../../core/llm/ai_recommendation_models.dart';
 import '../../../core/llm/llm_config.dart';
@@ -119,7 +118,7 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
     String? collectionId,
   ) {
     return allShops.where((ShopAggregate agg) {
-      if (agg.shop.status == ShopStatus.avoided) return false;
+      if (!agg.shop.status.isRecommendable) return false;
       if (collectionId == null || collectionId.isEmpty) return true;
       return agg.collections.any((TasteCollection c) => c.id == collectionId);
     }).toList(growable: false);
@@ -577,7 +576,7 @@ class _EmptyEligibleCard extends StatelessWidget {
           ),
           const SizedBox(height: TasteTrailSpacing.sm),
           Text(
-            '已拔草店铺不会参与推荐。点底部「+ 记一家」存几家吃过的好店或想吃清单，再来让 AI 帮你挑。',
+            '「止于一刷」与「不再去」店铺不会参与主动推荐。点底部「+ 记一家」存几家吃过的好店或想吃清单，再来让 AI 帮你挑。',
             style: TextStyle(
               fontSize: 13,
               color: c.textSecondary,
@@ -618,7 +617,7 @@ class _ReadyToRecommendCard extends StatelessWidget {
           ),
           const SizedBox(height: TasteTrailSpacing.sm),
           Text(
-            '随便写句此刻的念头、点几个标签，或者直接点下方按钮，让 AI 综合你的回访周期、必二刷优先级和一点随机灵感来选店。',
+            '随便写句此刻的念头、点几个标签，或者直接点下方按钮，让 AI 综合你的回访周期、心头好优先级和一点随机灵感来选店。',
             style: TextStyle(
               fontSize: 13,
               color: c.textSecondary,

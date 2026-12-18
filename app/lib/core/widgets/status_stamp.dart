@@ -30,8 +30,14 @@ class StatusStamp extends StatelessWidget {
           c.brandPrimary,
           true,
         ),
-      ShopStatus.avoided => (
+      ShopStatus.triedOnce => (
           c.bgElevated,
+          c.textSecondary,
+          c.borderSubtle,
+          false,
+        ),
+      ShopStatus.avoided => (
+          c.bgCanvas,
           c.textMuted,
           c.borderSubtle,
           false,

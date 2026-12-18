@@ -181,6 +181,10 @@ final class AmapMarkerImageFactory {
       return isDark
         ? UIColor(red: 0xE5 / 255.0, green: 0xB8 / 255.0, blue: 0x69 / 255.0, alpha: 1.0)
         : UIColor(red: 0xD9 / 255.0, green: 0x6B / 255.0, blue: 0x27 / 255.0, alpha: 1.0)
+    case "triedOnce":
+      return isDark
+        ? UIColor(red: 0xA3 / 255.0, green: 0x9A / 255.0, blue: 0x91 / 255.0, alpha: 1.0)
+        : UIColor(red: 0x7A / 255.0, green: 0x5C / 255.0, blue: 0x48 / 255.0, alpha: 1.0)
     case "avoided":
       return isDark
         ? UIColor(red: 0x94 / 255.0, green: 0x8D / 255.0, blue: 0x85 / 255.0, alpha: 1.0)

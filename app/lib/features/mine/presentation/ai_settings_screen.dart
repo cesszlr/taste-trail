@@ -339,7 +339,7 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
                 horizontal: TasteTrailSpacing.xs,
               ),
               child: Text(
-                '说明：API Key 与模型配置仅存储在你的本机设备中，请求时仅将当前选中集合内的非已拔草店铺摘要发送至你配置的模型接口。',
+                '说明：API Key 与模型配置仅存储在你的本机设备中，请求时仅将当前选中集合内可推荐（非「止于一刷」「不再去」）的店铺摘要发送至你配置的模型接口。',
                 style: TextStyle(
                   fontSize: 12,
                   color: c.textMuted,

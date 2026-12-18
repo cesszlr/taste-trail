@@ -46,9 +46,10 @@ class ShopContextBuilder {
     final DateTime anchor = now ?? DateTime.now();
     final Random rng = random ?? Random();
 
-    // 1. Scope by collection and enforce hard data boundary: never send `avoided` shops.
+    // 1. Scope by collection and enforce hard data boundary: never send
+    // `triedOnce` (止于一刷) or `avoided` (不再去) shops for proactive recommendation.
     final List<ShopAggregate> eligible = allShops.where((ShopAggregate agg) {
-      if (agg.shop.status == ShopStatus.avoided) return false;
+      if (!agg.shop.status.isRecommendable) return false;
       if (collectionId == null || collectionId.isEmpty) return true;
       return agg.collections.any((c) => c.id == collectionId);
     }).toList(growable: false);
@@ -69,6 +70,7 @@ class ShopContextBuilder {
             ShopStatus.mustRevisit => 3.0,
             ShopStatus.casual => 1.6,
             ShopStatus.wishlist => 1.2,
+            ShopStatus.triedOnce => 0.0,
             ShopStatus.avoided => 0.0,
           };
 

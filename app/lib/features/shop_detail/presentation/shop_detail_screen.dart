@@ -801,6 +801,7 @@ class _CheckinModalSheetState extends State<_CheckinModalSheet> {
   static const List<ShopStatus> _targetOptions = <ShopStatus>[
     ShopStatus.mustRevisit,
     ShopStatus.casual,
+    ShopStatus.triedOnce,
     ShopStatus.avoided,
   ];
 
