@@ -42,7 +42,7 @@ final class LlmConfigControllerProvider
 }
 
 String _$llmConfigControllerHash() =>
-    r'bf9bb69600ba9df919dacd0b3b71c5a91144a4f8';
+    r'39126be44edb82effe51b33cb626169f9a2a07e2';
 
 abstract class _$LlmConfigController extends $Notifier<LlmConfig> {
   LlmConfig build();

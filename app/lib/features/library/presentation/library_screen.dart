@@ -320,10 +320,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     );
   }
 
-  void _jumpToDecideWithScenario(
-    String scenario,
-    List<TasteCollection> collections,
-  ) {
+  void _jumpToDecideWithScenario(String scenario) {
     final DecidePreset preset;
     switch (scenario) {
       case '降温喝热汤':
@@ -337,15 +334,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           clearCollection: true,
         );
       case '双人约饭':
-        final TasteCollection? shared =
-            collections.cast<TasteCollection?>().firstWhere(
-          (TasteCollection? col) => col != null && col.isWiki,
-          orElse: () => null,
-        );
-        preset = DecidePreset(
-          collectionId: shared?.id,
-          chips: const <String>{'2人'},
-          clearCollection: shared == null,
+        preset = const DecidePreset(
+          chips: <String>{'2人'},
+          clearCollection: true,
         );
       default:
         preset = const DecidePreset();
@@ -720,10 +711,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                           horizontal: 10,
                                           vertical: 6,
                                         ),
-                                        onTap: () => _jumpToDecideWithScenario(
-                                          chip,
-                                          collections,
-                                        ),
+                                        onTap: () =>
+                                            _jumpToDecideWithScenario(chip),
                                       ),
                                     );
                                   }).toList(growable: false),
@@ -755,15 +744,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                             onTap: () => _selectCollection('all', shops),
                           ),
                           ...collections.map((TasteCollection col) {
-                            final String label = col.members.length > 1
-                                ? '${col.name} · ${col.members.length}人'
-                                : col.name;
                             return Padding(
                               padding: const EdgeInsets.only(
                                 left: TasteTrailSpacing.sm,
                               ),
                               child: TasteChip(
-                                label: label,
+                                label: col.name,
                                 selected: activeCollectionId == col.id,
                                 tone: TasteChipTone.solidPrimary,
                                 onTap: () => _selectCollection(col.id, shops),

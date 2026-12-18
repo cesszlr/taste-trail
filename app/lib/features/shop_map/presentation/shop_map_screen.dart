@@ -445,9 +445,7 @@ class _ShopMapScreenState extends ConsumerState<ShopMapScreen> {
                                 left: TasteTrailSpacing.xs,
                               ),
                               child: TasteChip(
-                                label: col.members.length > 1
-                                    ? '${col.name} · ${col.members.length}人'
-                                    : col.name,
+                                label: col.name,
                                 selected: activeCollectionId == col.id,
                                 tone: TasteChipTone.solidPrimary,
                                 onTap: () => setState(() {

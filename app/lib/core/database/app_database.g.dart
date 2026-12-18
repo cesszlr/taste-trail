@@ -204,30 +204,6 @@ class $ShopsTable extends Shops with TableInfo<$ShopsTable, Shop> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _updatedByMeta = const VerificationMeta(
-    'updatedBy',
-  );
-  @override
-  late final GeneratedColumn<String> updatedBy = GeneratedColumn<String>(
-    'updated_by',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    defaultValue: const Constant('我'),
-  );
-  static const VerificationMeta _syncStatusMeta = const VerificationMeta(
-    'syncStatus',
-  );
-  @override
-  late final GeneratedColumn<String> syncStatus = GeneratedColumn<String>(
-    'sync_status',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    defaultValue: const Constant('local'),
-  );
   static const VerificationMeta _deletedAtMeta = const VerificationMeta(
     'deletedAt',
   );
@@ -260,8 +236,6 @@ class $ShopsTable extends Shops with TableInfo<$ShopsTable, Shop> {
     lastVisitedAt,
     createdAt,
     updatedAt,
-    updatedBy,
-    syncStatus,
     deletedAt,
   ];
   @override
@@ -377,18 +351,6 @@ class $ShopsTable extends Shops with TableInfo<$ShopsTable, Shop> {
     } else if (isInserting) {
       context.missing(_updatedAtMeta);
     }
-    if (data.containsKey('updated_by')) {
-      context.handle(
-        _updatedByMeta,
-        updatedBy.isAcceptableOrUnknown(data['updated_by']!, _updatedByMeta),
-      );
-    }
-    if (data.containsKey('sync_status')) {
-      context.handle(
-        _syncStatusMeta,
-        syncStatus.isAcceptableOrUnknown(data['sync_status']!, _syncStatusMeta),
-      );
-    }
     if (data.containsKey('deleted_at')) {
       context.handle(
         _deletedAtMeta,
@@ -488,14 +450,6 @@ class $ShopsTable extends Shops with TableInfo<$ShopsTable, Shop> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
       )!,
-      updatedBy: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}updated_by'],
-      )!,
-      syncStatus: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}sync_status'],
-      )!,
       deletedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}deleted_at'],
@@ -538,8 +492,6 @@ class Shop extends DataClass implements Insertable<Shop> {
   final DateTime? lastVisitedAt;
   final DateTime createdAt;
   final DateTime updatedAt;
-  final String updatedBy;
-  final String syncStatus;
   final DateTime? deletedAt;
   const Shop({
     required this.id,
@@ -561,8 +513,6 @@ class Shop extends DataClass implements Insertable<Shop> {
     this.lastVisitedAt,
     required this.createdAt,
     required this.updatedAt,
-    required this.updatedBy,
-    required this.syncStatus,
     this.deletedAt,
   });
   @override
@@ -611,8 +561,6 @@ class Shop extends DataClass implements Insertable<Shop> {
     }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
-    map['updated_by'] = Variable<String>(updatedBy);
-    map['sync_status'] = Variable<String>(syncStatus);
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
     }
@@ -652,8 +600,6 @@ class Shop extends DataClass implements Insertable<Shop> {
           : Value(lastVisitedAt),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
-      updatedBy: Value(updatedBy),
-      syncStatus: Value(syncStatus),
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
@@ -685,8 +631,6 @@ class Shop extends DataClass implements Insertable<Shop> {
       lastVisitedAt: serializer.fromJson<DateTime?>(json['lastVisitedAt']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
-      updatedBy: serializer.fromJson<String>(json['updatedBy']),
-      syncStatus: serializer.fromJson<String>(json['syncStatus']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
     );
   }
@@ -713,8 +657,6 @@ class Shop extends DataClass implements Insertable<Shop> {
       'lastVisitedAt': serializer.toJson<DateTime?>(lastVisitedAt),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
-      'updatedBy': serializer.toJson<String>(updatedBy),
-      'syncStatus': serializer.toJson<String>(syncStatus),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
     };
   }
@@ -739,8 +681,6 @@ class Shop extends DataClass implements Insertable<Shop> {
     Value<DateTime?> lastVisitedAt = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
-    String? updatedBy,
-    String? syncStatus,
     Value<DateTime?> deletedAt = const Value.absent(),
   }) => Shop(
     id: id ?? this.id,
@@ -764,8 +704,6 @@ class Shop extends DataClass implements Insertable<Shop> {
         : this.lastVisitedAt,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
-    updatedBy: updatedBy ?? this.updatedBy,
-    syncStatus: syncStatus ?? this.syncStatus,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
   );
   Shop copyWithCompanion(ShopsCompanion data) {
@@ -793,10 +731,6 @@ class Shop extends DataClass implements Insertable<Shop> {
           : this.lastVisitedAt,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
-      updatedBy: data.updatedBy.present ? data.updatedBy.value : this.updatedBy,
-      syncStatus: data.syncStatus.present
-          ? data.syncStatus.value
-          : this.syncStatus,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
     );
   }
@@ -823,15 +757,13 @@ class Shop extends DataClass implements Insertable<Shop> {
           ..write('lastVisitedAt: $lastVisitedAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('updatedBy: $updatedBy, ')
-          ..write('syncStatus: $syncStatus, ')
           ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hashAll([
+  int get hashCode => Object.hash(
     id,
     name,
     area,
@@ -851,10 +783,8 @@ class Shop extends DataClass implements Insertable<Shop> {
     lastVisitedAt,
     createdAt,
     updatedAt,
-    updatedBy,
-    syncStatus,
     deletedAt,
-  ]);
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -878,8 +808,6 @@ class Shop extends DataClass implements Insertable<Shop> {
           other.lastVisitedAt == this.lastVisitedAt &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
-          other.updatedBy == this.updatedBy &&
-          other.syncStatus == this.syncStatus &&
           other.deletedAt == this.deletedAt);
 }
 
@@ -903,8 +831,6 @@ class ShopsCompanion extends UpdateCompanion<Shop> {
   final Value<DateTime?> lastVisitedAt;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
-  final Value<String> updatedBy;
-  final Value<String> syncStatus;
   final Value<DateTime?> deletedAt;
   final Value<int> rowid;
   const ShopsCompanion({
@@ -927,8 +853,6 @@ class ShopsCompanion extends UpdateCompanion<Shop> {
     this.lastVisitedAt = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
-    this.updatedBy = const Value.absent(),
-    this.syncStatus = const Value.absent(),
     this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -952,8 +876,6 @@ class ShopsCompanion extends UpdateCompanion<Shop> {
     this.lastVisitedAt = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
-    this.updatedBy = const Value.absent(),
-    this.syncStatus = const Value.absent(),
     this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -981,8 +903,6 @@ class ShopsCompanion extends UpdateCompanion<Shop> {
     Expression<DateTime>? lastVisitedAt,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
-    Expression<String>? updatedBy,
-    Expression<String>? syncStatus,
     Expression<DateTime>? deletedAt,
     Expression<int>? rowid,
   }) {
@@ -1006,8 +926,6 @@ class ShopsCompanion extends UpdateCompanion<Shop> {
       if (lastVisitedAt != null) 'last_visited_at': lastVisitedAt,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
-      if (updatedBy != null) 'updated_by': updatedBy,
-      if (syncStatus != null) 'sync_status': syncStatus,
       if (deletedAt != null) 'deleted_at': deletedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -1033,8 +951,6 @@ class ShopsCompanion extends UpdateCompanion<Shop> {
     Value<DateTime?>? lastVisitedAt,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
-    Value<String>? updatedBy,
-    Value<String>? syncStatus,
     Value<DateTime?>? deletedAt,
     Value<int>? rowid,
   }) {
@@ -1058,8 +974,6 @@ class ShopsCompanion extends UpdateCompanion<Shop> {
       lastVisitedAt: lastVisitedAt ?? this.lastVisitedAt,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
-      updatedBy: updatedBy ?? this.updatedBy,
-      syncStatus: syncStatus ?? this.syncStatus,
       deletedAt: deletedAt ?? this.deletedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -1133,12 +1047,6 @@ class ShopsCompanion extends UpdateCompanion<Shop> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
-    if (updatedBy.present) {
-      map['updated_by'] = Variable<String>(updatedBy.value);
-    }
-    if (syncStatus.present) {
-      map['sync_status'] = Variable<String>(syncStatus.value);
-    }
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
     }
@@ -1170,8 +1078,6 @@ class ShopsCompanion extends UpdateCompanion<Shop> {
           ..write('lastVisitedAt: $lastVisitedAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('updatedBy: $updatedBy, ')
-          ..write('syncStatus: $syncStatus, ')
           ..write('deletedAt: $deletedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -1203,40 +1109,6 @@ class $CollectionsTable extends Collections
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _isWikiMeta = const VerificationMeta('isWiki');
-  @override
-  late final GeneratedColumn<bool> isWiki = GeneratedColumn<bool>(
-    'is_wiki',
-    aliasedName,
-    false,
-    type: DriftSqlType.bool,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'CHECK ("is_wiki" IN (0, 1))',
-    ),
-    defaultValue: const Constant(false),
-  );
-  static const VerificationMeta _inviteCodeMeta = const VerificationMeta(
-    'inviteCode',
-  );
-  @override
-  late final GeneratedColumn<String> inviteCode = GeneratedColumn<String>(
-    'invite_code',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
-  @override
-  late final GeneratedColumnWithTypeConverter<List<String>, String> members =
-      GeneratedColumn<String>(
-        'members',
-        aliasedName,
-        false,
-        type: DriftSqlType.string,
-        requiredDuringInsert: false,
-        defaultValue: const Constant('["我"]'),
-      ).withConverter<List<String>>($CollectionsTable.$convertermembers);
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -1259,18 +1131,6 @@ class $CollectionsTable extends Collections
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _syncStatusMeta = const VerificationMeta(
-    'syncStatus',
-  );
-  @override
-  late final GeneratedColumn<String> syncStatus = GeneratedColumn<String>(
-    'sync_status',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    defaultValue: const Constant('local'),
-  );
   static const VerificationMeta _deletedAtMeta = const VerificationMeta(
     'deletedAt',
   );
@@ -1286,12 +1146,8 @@ class $CollectionsTable extends Collections
   List<GeneratedColumn> get $columns => [
     id,
     name,
-    isWiki,
-    inviteCode,
-    members,
     createdAt,
     updatedAt,
-    syncStatus,
     deletedAt,
   ];
   @override
@@ -1319,18 +1175,6 @@ class $CollectionsTable extends Collections
     } else if (isInserting) {
       context.missing(_nameMeta);
     }
-    if (data.containsKey('is_wiki')) {
-      context.handle(
-        _isWikiMeta,
-        isWiki.isAcceptableOrUnknown(data['is_wiki']!, _isWikiMeta),
-      );
-    }
-    if (data.containsKey('invite_code')) {
-      context.handle(
-        _inviteCodeMeta,
-        inviteCode.isAcceptableOrUnknown(data['invite_code']!, _inviteCodeMeta),
-      );
-    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -1346,12 +1190,6 @@ class $CollectionsTable extends Collections
       );
     } else if (isInserting) {
       context.missing(_updatedAtMeta);
-    }
-    if (data.containsKey('sync_status')) {
-      context.handle(
-        _syncStatusMeta,
-        syncStatus.isAcceptableOrUnknown(data['sync_status']!, _syncStatusMeta),
-      );
     }
     if (data.containsKey('deleted_at')) {
       context.handle(
@@ -1376,20 +1214,6 @@ class $CollectionsTable extends Collections
         DriftSqlType.string,
         data['${effectivePrefix}name'],
       )!,
-      isWiki: attachedDatabase.typeMapping.read(
-        DriftSqlType.bool,
-        data['${effectivePrefix}is_wiki'],
-      )!,
-      inviteCode: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}invite_code'],
-      ),
-      members: $CollectionsTable.$convertermembers.fromSql(
-        attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}members'],
-        )!,
-      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -1397,10 +1221,6 @@ class $CollectionsTable extends Collections
       updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
-      )!,
-      syncStatus: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}sync_status'],
       )!,
       deletedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
@@ -1413,30 +1233,19 @@ class $CollectionsTable extends Collections
   $CollectionsTable createAlias(String alias) {
     return $CollectionsTable(attachedDatabase, alias);
   }
-
-  static TypeConverter<List<String>, String> $convertermembers =
-      const StringListConverter();
 }
 
 class Collection extends DataClass implements Insertable<Collection> {
   final String id;
   final String name;
-  final bool isWiki;
-  final String? inviteCode;
-  final List<String> members;
   final DateTime createdAt;
   final DateTime updatedAt;
-  final String syncStatus;
   final DateTime? deletedAt;
   const Collection({
     required this.id,
     required this.name,
-    required this.isWiki,
-    this.inviteCode,
-    required this.members,
     required this.createdAt,
     required this.updatedAt,
-    required this.syncStatus,
     this.deletedAt,
   });
   @override
@@ -1444,18 +1253,8 @@ class Collection extends DataClass implements Insertable<Collection> {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
     map['name'] = Variable<String>(name);
-    map['is_wiki'] = Variable<bool>(isWiki);
-    if (!nullToAbsent || inviteCode != null) {
-      map['invite_code'] = Variable<String>(inviteCode);
-    }
-    {
-      map['members'] = Variable<String>(
-        $CollectionsTable.$convertermembers.toSql(members),
-      );
-    }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
-    map['sync_status'] = Variable<String>(syncStatus);
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
     }
@@ -1466,14 +1265,8 @@ class Collection extends DataClass implements Insertable<Collection> {
     return CollectionsCompanion(
       id: Value(id),
       name: Value(name),
-      isWiki: Value(isWiki),
-      inviteCode: inviteCode == null && nullToAbsent
-          ? const Value.absent()
-          : Value(inviteCode),
-      members: Value(members),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
-      syncStatus: Value(syncStatus),
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
@@ -1488,12 +1281,8 @@ class Collection extends DataClass implements Insertable<Collection> {
     return Collection(
       id: serializer.fromJson<String>(json['id']),
       name: serializer.fromJson<String>(json['name']),
-      isWiki: serializer.fromJson<bool>(json['isWiki']),
-      inviteCode: serializer.fromJson<String?>(json['inviteCode']),
-      members: serializer.fromJson<List<String>>(json['members']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
-      syncStatus: serializer.fromJson<String>(json['syncStatus']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
     );
   }
@@ -1503,12 +1292,8 @@ class Collection extends DataClass implements Insertable<Collection> {
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
       'name': serializer.toJson<String>(name),
-      'isWiki': serializer.toJson<bool>(isWiki),
-      'inviteCode': serializer.toJson<String?>(inviteCode),
-      'members': serializer.toJson<List<String>>(members),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
-      'syncStatus': serializer.toJson<String>(syncStatus),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
     };
   }
@@ -1516,38 +1301,22 @@ class Collection extends DataClass implements Insertable<Collection> {
   Collection copyWith({
     String? id,
     String? name,
-    bool? isWiki,
-    Value<String?> inviteCode = const Value.absent(),
-    List<String>? members,
     DateTime? createdAt,
     DateTime? updatedAt,
-    String? syncStatus,
     Value<DateTime?> deletedAt = const Value.absent(),
   }) => Collection(
     id: id ?? this.id,
     name: name ?? this.name,
-    isWiki: isWiki ?? this.isWiki,
-    inviteCode: inviteCode.present ? inviteCode.value : this.inviteCode,
-    members: members ?? this.members,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
-    syncStatus: syncStatus ?? this.syncStatus,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
   );
   Collection copyWithCompanion(CollectionsCompanion data) {
     return Collection(
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
-      isWiki: data.isWiki.present ? data.isWiki.value : this.isWiki,
-      inviteCode: data.inviteCode.present
-          ? data.inviteCode.value
-          : this.inviteCode,
-      members: data.members.present ? data.members.value : this.members,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
-      syncStatus: data.syncStatus.present
-          ? data.syncStatus.value
-          : this.syncStatus,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
     );
   }
@@ -1557,76 +1326,46 @@ class Collection extends DataClass implements Insertable<Collection> {
     return (StringBuffer('Collection(')
           ..write('id: $id, ')
           ..write('name: $name, ')
-          ..write('isWiki: $isWiki, ')
-          ..write('inviteCode: $inviteCode, ')
-          ..write('members: $members, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('syncStatus: $syncStatus, ')
           ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
-    id,
-    name,
-    isWiki,
-    inviteCode,
-    members,
-    createdAt,
-    updatedAt,
-    syncStatus,
-    deletedAt,
-  );
+  int get hashCode => Object.hash(id, name, createdAt, updatedAt, deletedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is Collection &&
           other.id == this.id &&
           other.name == this.name &&
-          other.isWiki == this.isWiki &&
-          other.inviteCode == this.inviteCode &&
-          other.members == this.members &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
-          other.syncStatus == this.syncStatus &&
           other.deletedAt == this.deletedAt);
 }
 
 class CollectionsCompanion extends UpdateCompanion<Collection> {
   final Value<String> id;
   final Value<String> name;
-  final Value<bool> isWiki;
-  final Value<String?> inviteCode;
-  final Value<List<String>> members;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
-  final Value<String> syncStatus;
   final Value<DateTime?> deletedAt;
   final Value<int> rowid;
   const CollectionsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
-    this.isWiki = const Value.absent(),
-    this.inviteCode = const Value.absent(),
-    this.members = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
-    this.syncStatus = const Value.absent(),
     this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   CollectionsCompanion.insert({
     required String id,
     required String name,
-    this.isWiki = const Value.absent(),
-    this.inviteCode = const Value.absent(),
-    this.members = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
-    this.syncStatus = const Value.absent(),
     this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -1636,24 +1375,16 @@ class CollectionsCompanion extends UpdateCompanion<Collection> {
   static Insertable<Collection> custom({
     Expression<String>? id,
     Expression<String>? name,
-    Expression<bool>? isWiki,
-    Expression<String>? inviteCode,
-    Expression<String>? members,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
-    Expression<String>? syncStatus,
     Expression<DateTime>? deletedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (name != null) 'name': name,
-      if (isWiki != null) 'is_wiki': isWiki,
-      if (inviteCode != null) 'invite_code': inviteCode,
-      if (members != null) 'members': members,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
-      if (syncStatus != null) 'sync_status': syncStatus,
       if (deletedAt != null) 'deleted_at': deletedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -1662,24 +1393,16 @@ class CollectionsCompanion extends UpdateCompanion<Collection> {
   CollectionsCompanion copyWith({
     Value<String>? id,
     Value<String>? name,
-    Value<bool>? isWiki,
-    Value<String?>? inviteCode,
-    Value<List<String>>? members,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
-    Value<String>? syncStatus,
     Value<DateTime?>? deletedAt,
     Value<int>? rowid,
   }) {
     return CollectionsCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
-      isWiki: isWiki ?? this.isWiki,
-      inviteCode: inviteCode ?? this.inviteCode,
-      members: members ?? this.members,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
-      syncStatus: syncStatus ?? this.syncStatus,
       deletedAt: deletedAt ?? this.deletedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -1694,25 +1417,11 @@ class CollectionsCompanion extends UpdateCompanion<Collection> {
     if (name.present) {
       map['name'] = Variable<String>(name.value);
     }
-    if (isWiki.present) {
-      map['is_wiki'] = Variable<bool>(isWiki.value);
-    }
-    if (inviteCode.present) {
-      map['invite_code'] = Variable<String>(inviteCode.value);
-    }
-    if (members.present) {
-      map['members'] = Variable<String>(
-        $CollectionsTable.$convertermembers.toSql(members.value),
-      );
-    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
-    }
-    if (syncStatus.present) {
-      map['sync_status'] = Variable<String>(syncStatus.value);
     }
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
@@ -1728,12 +1437,8 @@ class CollectionsCompanion extends UpdateCompanion<Collection> {
     return (StringBuffer('CollectionsCompanion(')
           ..write('id: $id, ')
           ..write('name: $name, ')
-          ..write('isWiki: $isWiki, ')
-          ..write('inviteCode: $inviteCode, ')
-          ..write('members: $members, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('syncStatus: $syncStatus, ')
           ..write('deletedAt: $deletedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -2119,16 +1824,6 @@ class $CheckinLogsTable extends CheckinLogs
     requiredDuringInsert: false,
     defaultValue: const Constant(''),
   );
-  static const VerificationMeta _authorMeta = const VerificationMeta('author');
-  @override
-  late final GeneratedColumn<String> author = GeneratedColumn<String>(
-    'author',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    defaultValue: const Constant('我'),
-  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -2146,7 +1841,6 @@ class $CheckinLogsTable extends CheckinLogs
     shopId,
     visitedAt,
     note,
-    author,
     createdAt,
   ];
   @override
@@ -2188,12 +1882,6 @@ class $CheckinLogsTable extends CheckinLogs
         note.isAcceptableOrUnknown(data['note']!, _noteMeta),
       );
     }
-    if (data.containsKey('author')) {
-      context.handle(
-        _authorMeta,
-        author.isAcceptableOrUnknown(data['author']!, _authorMeta),
-      );
-    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -2227,10 +1915,6 @@ class $CheckinLogsTable extends CheckinLogs
         DriftSqlType.string,
         data['${effectivePrefix}note'],
       )!,
-      author: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}author'],
-      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -2249,14 +1933,12 @@ class CheckinLog extends DataClass implements Insertable<CheckinLog> {
   final String shopId;
   final DateTime visitedAt;
   final String note;
-  final String author;
   final DateTime createdAt;
   const CheckinLog({
     required this.id,
     required this.shopId,
     required this.visitedAt,
     required this.note,
-    required this.author,
     required this.createdAt,
   });
   @override
@@ -2266,7 +1948,6 @@ class CheckinLog extends DataClass implements Insertable<CheckinLog> {
     map['shop_id'] = Variable<String>(shopId);
     map['visited_at'] = Variable<DateTime>(visitedAt);
     map['note'] = Variable<String>(note);
-    map['author'] = Variable<String>(author);
     map['created_at'] = Variable<DateTime>(createdAt);
     return map;
   }
@@ -2277,7 +1958,6 @@ class CheckinLog extends DataClass implements Insertable<CheckinLog> {
       shopId: Value(shopId),
       visitedAt: Value(visitedAt),
       note: Value(note),
-      author: Value(author),
       createdAt: Value(createdAt),
     );
   }
@@ -2292,7 +1972,6 @@ class CheckinLog extends DataClass implements Insertable<CheckinLog> {
       shopId: serializer.fromJson<String>(json['shopId']),
       visitedAt: serializer.fromJson<DateTime>(json['visitedAt']),
       note: serializer.fromJson<String>(json['note']),
-      author: serializer.fromJson<String>(json['author']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
   }
@@ -2304,7 +1983,6 @@ class CheckinLog extends DataClass implements Insertable<CheckinLog> {
       'shopId': serializer.toJson<String>(shopId),
       'visitedAt': serializer.toJson<DateTime>(visitedAt),
       'note': serializer.toJson<String>(note),
-      'author': serializer.toJson<String>(author),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
   }
@@ -2314,14 +1992,12 @@ class CheckinLog extends DataClass implements Insertable<CheckinLog> {
     String? shopId,
     DateTime? visitedAt,
     String? note,
-    String? author,
     DateTime? createdAt,
   }) => CheckinLog(
     id: id ?? this.id,
     shopId: shopId ?? this.shopId,
     visitedAt: visitedAt ?? this.visitedAt,
     note: note ?? this.note,
-    author: author ?? this.author,
     createdAt: createdAt ?? this.createdAt,
   );
   CheckinLog copyWithCompanion(CheckinLogsCompanion data) {
@@ -2330,7 +2006,6 @@ class CheckinLog extends DataClass implements Insertable<CheckinLog> {
       shopId: data.shopId.present ? data.shopId.value : this.shopId,
       visitedAt: data.visitedAt.present ? data.visitedAt.value : this.visitedAt,
       note: data.note.present ? data.note.value : this.note,
-      author: data.author.present ? data.author.value : this.author,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
@@ -2342,15 +2017,13 @@ class CheckinLog extends DataClass implements Insertable<CheckinLog> {
           ..write('shopId: $shopId, ')
           ..write('visitedAt: $visitedAt, ')
           ..write('note: $note, ')
-          ..write('author: $author, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, shopId, visitedAt, note, author, createdAt);
+  int get hashCode => Object.hash(id, shopId, visitedAt, note, createdAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2359,7 +2032,6 @@ class CheckinLog extends DataClass implements Insertable<CheckinLog> {
           other.shopId == this.shopId &&
           other.visitedAt == this.visitedAt &&
           other.note == this.note &&
-          other.author == this.author &&
           other.createdAt == this.createdAt);
 }
 
@@ -2368,7 +2040,6 @@ class CheckinLogsCompanion extends UpdateCompanion<CheckinLog> {
   final Value<String> shopId;
   final Value<DateTime> visitedAt;
   final Value<String> note;
-  final Value<String> author;
   final Value<DateTime> createdAt;
   final Value<int> rowid;
   const CheckinLogsCompanion({
@@ -2376,7 +2047,6 @@ class CheckinLogsCompanion extends UpdateCompanion<CheckinLog> {
     this.shopId = const Value.absent(),
     this.visitedAt = const Value.absent(),
     this.note = const Value.absent(),
-    this.author = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -2385,7 +2055,6 @@ class CheckinLogsCompanion extends UpdateCompanion<CheckinLog> {
     required String shopId,
     required DateTime visitedAt,
     this.note = const Value.absent(),
-    this.author = const Value.absent(),
     required DateTime createdAt,
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -2397,7 +2066,6 @@ class CheckinLogsCompanion extends UpdateCompanion<CheckinLog> {
     Expression<String>? shopId,
     Expression<DateTime>? visitedAt,
     Expression<String>? note,
-    Expression<String>? author,
     Expression<DateTime>? createdAt,
     Expression<int>? rowid,
   }) {
@@ -2406,7 +2074,6 @@ class CheckinLogsCompanion extends UpdateCompanion<CheckinLog> {
       if (shopId != null) 'shop_id': shopId,
       if (visitedAt != null) 'visited_at': visitedAt,
       if (note != null) 'note': note,
-      if (author != null) 'author': author,
       if (createdAt != null) 'created_at': createdAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -2417,7 +2084,6 @@ class CheckinLogsCompanion extends UpdateCompanion<CheckinLog> {
     Value<String>? shopId,
     Value<DateTime>? visitedAt,
     Value<String>? note,
-    Value<String>? author,
     Value<DateTime>? createdAt,
     Value<int>? rowid,
   }) {
@@ -2426,7 +2092,6 @@ class CheckinLogsCompanion extends UpdateCompanion<CheckinLog> {
       shopId: shopId ?? this.shopId,
       visitedAt: visitedAt ?? this.visitedAt,
       note: note ?? this.note,
-      author: author ?? this.author,
       createdAt: createdAt ?? this.createdAt,
       rowid: rowid ?? this.rowid,
     );
@@ -2447,9 +2112,6 @@ class CheckinLogsCompanion extends UpdateCompanion<CheckinLog> {
     if (note.present) {
       map['note'] = Variable<String>(note.value);
     }
-    if (author.present) {
-      map['author'] = Variable<String>(author.value);
-    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -2466,7 +2128,6 @@ class CheckinLogsCompanion extends UpdateCompanion<CheckinLog> {
           ..write('shopId: $shopId, ')
           ..write('visitedAt: $visitedAt, ')
           ..write('note: $note, ')
-          ..write('author: $author, ')
           ..write('createdAt: $createdAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -2870,8 +2531,6 @@ typedef $$ShopsTableCreateCompanionBuilder = ShopsCompanion Function({
   Value<DateTime?> lastVisitedAt,
   required DateTime createdAt,
   required DateTime updatedAt,
-  Value<String> updatedBy,
-  Value<String> syncStatus,
   Value<DateTime?> deletedAt,
   Value<int> rowid,
 });
@@ -2895,8 +2554,6 @@ typedef $$ShopsTableUpdateCompanionBuilder = ShopsCompanion Function({
   Value<DateTime?> lastVisitedAt,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
-  Value<String> updatedBy,
-  Value<String> syncStatus,
   Value<DateTime?> deletedAt,
   Value<int> rowid,
 });
@@ -3066,16 +2723,6 @@ class $$ShopsTableFilterComposer extends Composer<_$AppDatabase, $ShopsTable> {
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get updatedBy => $composableBuilder(
-    column: $table.updatedBy,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get syncStatus => $composableBuilder(
-    column: $table.syncStatus,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3264,16 +2911,6 @@ class $$ShopsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get updatedBy => $composableBuilder(
-    column: $table.updatedBy,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get syncStatus => $composableBuilder(
-    column: $table.syncStatus,
-    builder: (column) => ColumnOrderings(column),
-  );
-
   ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
     column: $table.deletedAt,
     builder: (column) => ColumnOrderings(column),
@@ -3349,14 +2986,6 @@ class $$ShopsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
-
-  GeneratedColumn<String> get updatedBy =>
-      $composableBuilder(column: $table.updatedBy, builder: (column) => column);
-
-  GeneratedColumn<String> get syncStatus => $composableBuilder(
-    column: $table.syncStatus,
-    builder: (column) => column,
-  );
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
@@ -3488,8 +3117,6 @@ class $$ShopsTableTableManager
                 Value<DateTime?> lastVisitedAt = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
-                Value<String> updatedBy = const Value.absent(),
-                Value<String> syncStatus = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ShopsCompanion(
@@ -3512,8 +3139,6 @@ class $$ShopsTableTableManager
                 lastVisitedAt: lastVisitedAt,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
-                updatedBy: updatedBy,
-                syncStatus: syncStatus,
                 deletedAt: deletedAt,
                 rowid: rowid,
               ),
@@ -3538,8 +3163,6 @@ class $$ShopsTableTableManager
                 Value<DateTime?> lastVisitedAt = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
-                Value<String> updatedBy = const Value.absent(),
-                Value<String> syncStatus = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ShopsCompanion.insert(
@@ -3562,8 +3185,6 @@ class $$ShopsTableTableManager
                 lastVisitedAt: lastVisitedAt,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
-                updatedBy: updatedBy,
-                syncStatus: syncStatus,
                 deletedAt: deletedAt,
                 rowid: rowid,
               ),
@@ -3681,12 +3302,8 @@ typedef $$CollectionsTableCreateCompanionBuilder =
     CollectionsCompanion Function({
       required String id,
       required String name,
-      Value<bool> isWiki,
-      Value<String?> inviteCode,
-      Value<List<String>> members,
       required DateTime createdAt,
       required DateTime updatedAt,
-      Value<String> syncStatus,
       Value<DateTime?> deletedAt,
       Value<int> rowid,
     });
@@ -3694,12 +3311,8 @@ typedef $$CollectionsTableUpdateCompanionBuilder =
     CollectionsCompanion Function({
       Value<String> id,
       Value<String> name,
-      Value<bool> isWiki,
-      Value<String?> inviteCode,
-      Value<List<String>> members,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
-      Value<String> syncStatus,
       Value<DateTime?> deletedAt,
       Value<int> rowid,
     });
@@ -3748,22 +3361,6 @@ class $$CollectionsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<bool> get isWiki => $composableBuilder(
-    column: $table.isWiki,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get inviteCode => $composableBuilder(
-    column: $table.inviteCode,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnWithTypeConverterFilters<List<String>, List<String>, String>
-  get members => $composableBuilder(
-    column: $table.members,
-    builder: (column) => ColumnWithTypeConverterFilters(column),
-  );
-
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnFilters(column),
@@ -3771,11 +3368,6 @@ class $$CollectionsTableFilterComposer
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get syncStatus => $composableBuilder(
-    column: $table.syncStatus,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3829,21 +3421,6 @@ class $$CollectionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<bool> get isWiki => $composableBuilder(
-    column: $table.isWiki,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get inviteCode => $composableBuilder(
-    column: $table.inviteCode,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get members => $composableBuilder(
-    column: $table.members,
-    builder: (column) => ColumnOrderings(column),
-  );
-
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -3851,11 +3428,6 @@ class $$CollectionsTableOrderingComposer
 
   ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get syncStatus => $composableBuilder(
-    column: $table.syncStatus,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -3880,27 +3452,11 @@ class $$CollectionsTableAnnotationComposer
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
 
-  GeneratedColumn<bool> get isWiki =>
-      $composableBuilder(column: $table.isWiki, builder: (column) => column);
-
-  GeneratedColumn<String> get inviteCode => $composableBuilder(
-    column: $table.inviteCode,
-    builder: (column) => column,
-  );
-
-  GeneratedColumnWithTypeConverter<List<String>, String> get members =>
-      $composableBuilder(column: $table.members, builder: (column) => column);
-
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
-
-  GeneratedColumn<String> get syncStatus => $composableBuilder(
-    column: $table.syncStatus,
-    builder: (column) => column,
-  );
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
@@ -3961,23 +3517,15 @@ class $$CollectionsTableTableManager
               ({
                 Value<String> id = const Value.absent(),
                 Value<String> name = const Value.absent(),
-                Value<bool> isWiki = const Value.absent(),
-                Value<String?> inviteCode = const Value.absent(),
-                Value<List<String>> members = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
-                Value<String> syncStatus = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CollectionsCompanion(
                 id: id,
                 name: name,
-                isWiki: isWiki,
-                inviteCode: inviteCode,
-                members: members,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
-                syncStatus: syncStatus,
                 deletedAt: deletedAt,
                 rowid: rowid,
               ),
@@ -3985,23 +3533,15 @@ class $$CollectionsTableTableManager
               ({
                 required String id,
                 required String name,
-                Value<bool> isWiki = const Value.absent(),
-                Value<String?> inviteCode = const Value.absent(),
-                Value<List<String>> members = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
-                Value<String> syncStatus = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CollectionsCompanion.insert(
                 id: id,
                 name: name,
-                isWiki: isWiki,
-                inviteCode: inviteCode,
-                members: members,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
-                syncStatus: syncStatus,
                 deletedAt: deletedAt,
                 rowid: rowid,
               ),
@@ -4458,7 +3998,6 @@ typedef $$CheckinLogsTableCreateCompanionBuilder =
       required String shopId,
       required DateTime visitedAt,
       Value<String> note,
-      Value<String> author,
       required DateTime createdAt,
       Value<int> rowid,
     });
@@ -4468,7 +4007,6 @@ typedef $$CheckinLogsTableUpdateCompanionBuilder =
       Value<String> shopId,
       Value<DateTime> visitedAt,
       Value<String> note,
-      Value<String> author,
       Value<DateTime> createdAt,
       Value<int> rowid,
     });
@@ -4516,11 +4054,6 @@ class $$CheckinLogsTableFilterComposer
 
   ColumnFilters<String> get note => $composableBuilder(
     column: $table.note,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get author => $composableBuilder(
-    column: $table.author,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4577,11 +4110,6 @@ class $$CheckinLogsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get author => $composableBuilder(
-    column: $table.author,
-    builder: (column) => ColumnOrderings(column),
-  );
-
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -4628,9 +4156,6 @@ class $$CheckinLogsTableAnnotationComposer
 
   GeneratedColumn<String> get note =>
       $composableBuilder(column: $table.note, builder: (column) => column);
-
-  GeneratedColumn<String> get author =>
-      $composableBuilder(column: $table.author, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -4691,7 +4216,6 @@ class $$CheckinLogsTableTableManager
                 Value<String> shopId = const Value.absent(),
                 Value<DateTime> visitedAt = const Value.absent(),
                 Value<String> note = const Value.absent(),
-                Value<String> author = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CheckinLogsCompanion(
@@ -4699,7 +4223,6 @@ class $$CheckinLogsTableTableManager
                 shopId: shopId,
                 visitedAt: visitedAt,
                 note: note,
-                author: author,
                 createdAt: createdAt,
                 rowid: rowid,
               ),
@@ -4709,7 +4232,6 @@ class $$CheckinLogsTableTableManager
                 required String shopId,
                 required DateTime visitedAt,
                 Value<String> note = const Value.absent(),
-                Value<String> author = const Value.absent(),
                 required DateTime createdAt,
                 Value<int> rowid = const Value.absent(),
               }) => CheckinLogsCompanion.insert(
@@ -4717,7 +4239,6 @@ class $$CheckinLogsTableTableManager
                 shopId: shopId,
                 visitedAt: visitedAt,
                 note: note,
-                author: author,
                 createdAt: createdAt,
                 rowid: rowid,
               ),

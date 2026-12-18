@@ -20,13 +20,18 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? driftDatabase(name: 'taste_trail_db'));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (Migrator m, int from, int to) async {
       if (from < 2) {
         await m.addColumn(shops, shops.tags);
+      }
+      if (from < 3) {
+        await m.alterTable(TableMigration(shops));
+        await m.alterTable(TableMigration(collections));
+        await m.alterTable(TableMigration(checkinLogs));
       }
     },
   );
@@ -39,8 +44,6 @@ class AppDatabase extends _$AppDatabase {
       CollectionsCompanion.insert(
         id: 'col-private',
         name: '我的私藏',
-        isWiki: const Value<bool>(false),
-        members: const Value<List<String>>(<String>['我']),
         createdAt: anchor,
         updatedAt: anchor,
       ),
@@ -64,26 +67,18 @@ class AppDatabase extends _$AppDatabase {
           CollectionsCompanion.insert(
             id: 'col-private',
             name: '我的私藏',
-            isWiki: const Value<bool>(false),
-            members: const Value<List<String>>(<String>['我']),
             createdAt: anchor.subtract(const Duration(days: 90)),
             updatedAt: anchor.subtract(const Duration(days: 1)),
           ),
           CollectionsCompanion.insert(
             id: 'col-weekend',
-            name: '和阿宁的周末饭局',
-            isWiki: const Value<bool>(true),
-            inviteCode: const Value<String>('TT-WEEKEND-82'),
-            members: const Value<List<String>>(<String>['我', '阿宁']),
+            name: '周末探店',
             createdAt: anchor.subtract(const Duration(days: 80)),
             updatedAt: anchor.subtract(const Duration(days: 2)),
           ),
           CollectionsCompanion.insert(
             id: 'col-lunch',
             name: '公司附近午饭',
-            isWiki: const Value<bool>(true),
-            inviteCode: const Value<String>('TT-LUNCH-09'),
-            members: const Value<List<String>>(<String>['我', '林舟', '小夏']),
             createdAt: anchor.subtract(const Duration(days: 70)),
             updatedAt: anchor.subtract(const Duration(days: 5)),
           ),
@@ -110,7 +105,6 @@ class AppDatabase extends _$AppDatabase {
             lastVisitedAt: Value<DateTime>(anchor.subtract(const Duration(days: 42))),
             createdAt: anchor.subtract(const Duration(days: 90)),
             updatedAt: anchor.subtract(const Duration(days: 2)),
-            updatedBy: const Value<String>('阿宁 · 2天前更新了必点菜'),
           ),
           ShopsCompanion.insert(
             id: 'shop-hotpot',
@@ -130,7 +124,6 @@ class AppDatabase extends _$AppDatabase {
             lastVisitedAt: Value<DateTime>(anchor.subtract(const Duration(days: 65))),
             createdAt: anchor.subtract(const Duration(days: 120)),
             updatedAt: anchor.subtract(const Duration(days: 65)),
-            updatedBy: const Value<String>('我 · 65天前更新'),
           ),
           ShopsCompanion.insert(
             id: 'shop-yakitori',
@@ -150,7 +143,6 @@ class AppDatabase extends _$AppDatabase {
             lastVisitedAt: Value<DateTime>(anchor.subtract(const Duration(days: 28))),
             createdAt: anchor.subtract(const Duration(days: 60)),
             updatedAt: anchor.subtract(const Duration(days: 27)),
-            updatedBy: const Value<String>('阿宁 · 27天前更新'),
           ),
           ShopsCompanion.insert(
             id: 'shop-nanmen',
@@ -165,11 +157,10 @@ class AppDatabase extends _$AppDatabase {
             mustOrder: const Value<List<String>>(<String>['响油鳝丝', '草头圈子']),
             avoid: const Value<List<String>>(<String>[]),
             tags: const Value<List<String>>(<String>['聚餐适合']),
-            note: const Value<String>('阿宁收藏的社区老牌本帮菜，听说响油鳝丝很绝，周末去试试。'),
+            note: const Value<String>('社区老牌本帮菜，听说响油鳝丝很绝，周末去试试。'),
             visits: const Value<int>(0),
             createdAt: anchor.subtract(const Duration(days: 6)),
             updatedAt: anchor.subtract(const Duration(days: 6)),
-            updatedBy: const Value<String>('阿宁 · 6天前加入想去'),
           ),
           ShopsCompanion.insert(
             id: 'shop-croissant',
@@ -189,7 +180,6 @@ class AppDatabase extends _$AppDatabase {
             lastVisitedAt: Value<DateTime>(anchor.subtract(const Duration(days: 11))),
             createdAt: anchor.subtract(const Duration(days: 35)),
             updatedAt: anchor.subtract(const Duration(days: 11)),
-            updatedBy: const Value<String>('我 · 11天前更新'),
           ),
           ShopsCompanion.insert(
             id: 'shop-fish',
@@ -209,7 +199,6 @@ class AppDatabase extends _$AppDatabase {
             lastVisitedAt: Value<DateTime>(anchor.subtract(const Duration(days: 19))),
             createdAt: anchor.subtract(const Duration(days: 19)),
             updatedAt: anchor.subtract(const Duration(days: 19)),
-            updatedBy: const Value<String>('林舟 · 19天前更新'),
           ),
         ]);
 
@@ -229,8 +218,7 @@ class AppDatabase extends _$AppDatabase {
             id: 'log-brisket-1',
             shopId: 'shop-brisket',
             visitedAt: anchor.subtract(const Duration(days: 42)),
-            note: const Value<String>('降温夜和阿宁来吃，加了腊味煲仔饭，锅巴很香。'),
-            author: const Value<String>('我'),
+            note: const Value<String>('降温夜来吃，加了腊味煲仔饭，锅巴很香。'),
             createdAt: anchor.subtract(const Duration(days: 42)),
           ),
           CheckinLogsCompanion.insert(
@@ -238,7 +226,6 @@ class AppDatabase extends _$AppDatabase {
             shopId: 'shop-brisket',
             visitedAt: anchor.subtract(const Duration(days: 80)),
             note: const Value<String>('牛腩依旧稳，冰镇芥兰偏老下次别点。'),
-            author: const Value<String>('阿宁'),
             createdAt: anchor.subtract(const Duration(days: 80)),
           ),
           CheckinLogsCompanion.insert(
@@ -246,7 +233,6 @@ class AppDatabase extends _$AppDatabase {
             shopId: 'shop-hotpot',
             visitedAt: anchor.subtract(const Duration(days: 65)),
             note: const Value<String>('四刷，吊龙涮 8 秒最嫩，沙茶酱多加蒜蓉。'),
-            author: const Value<String>('我'),
             createdAt: anchor.subtract(const Duration(days: 65)),
           ),
           CheckinLogsCompanion.insert(
@@ -254,7 +240,6 @@ class AppDatabase extends _$AppDatabase {
             shopId: 'shop-yakitori',
             visitedAt: anchor.subtract(const Duration(days: 28)),
             note: const Value<String>('坐吧台位氛围最好，紫苏鸡肉棒配生蛋液绝配。'),
-            author: const Value<String>('阿宁'),
             createdAt: anchor.subtract(const Duration(days: 28)),
           ),
           CheckinLogsCompanion.insert(
@@ -262,15 +247,13 @@ class AppDatabase extends _$AppDatabase {
             shopId: 'shop-croissant',
             visitedAt: anchor.subtract(const Duration(days: 11)),
             note: const Value<String>('下午顺路外带，刚出炉的可颂酥脆。'),
-            author: const Value<String>('我'),
             createdAt: anchor.subtract(const Duration(days: 11)),
           ),
           CheckinLogsCompanion.insert(
             id: 'log-fish-1',
             shopId: 'shop-fish',
             visitedAt: anchor.subtract(const Duration(days: 19)),
-            note: const Value<String>('部门聚餐拔草，决策引擎已自动屏蔽。'),
-            author: const Value<String>('林舟'),
+            note: const Value<String>('慕名去吃结果拔草，决策引擎已自动屏蔽。'),
             createdAt: anchor.subtract(const Duration(days: 19)),
           ),
         ]);

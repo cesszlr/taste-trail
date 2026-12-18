@@ -269,7 +269,7 @@ void main() {
   );
 
   testWidgets(
-    'Mine tab manages collections (edit & delete) without exposing Wiki copy',
+    'Mine tab manages local collections (edit & delete) without collaboration UI',
     (WidgetTester tester) async {
       final AppDatabase db = await pumpTasteTrailApp(tester);
 
@@ -278,6 +278,8 @@ void main() {
 
       expect(find.text('我的集合'), findsOneWidget);
       expect(find.textContaining('Wiki'), findsNothing);
+      expect(find.textContaining('共享集合'), findsNothing);
+      expect(find.textContaining('邀请好友'), findsNothing);
 
       // Default collection menu should not offer delete.
       final Finder defaultMenu = find.byKey(const Key('collection_menu_col-private'));

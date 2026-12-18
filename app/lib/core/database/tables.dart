@@ -58,8 +58,6 @@ class Shops extends Table {
   DateTimeColumn get lastVisitedAt => dateTime().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
-  TextColumn get updatedBy => text().withDefault(const Constant('我'))();
-  TextColumn get syncStatus => text().withDefault(const Constant('local'))();
   DateTimeColumn get deletedAt => dateTime().nullable()();
 
   @override
@@ -69,13 +67,8 @@ class Shops extends Table {
 class Collections extends Table {
   TextColumn get id => text()();
   TextColumn get name => text()();
-  BoolColumn get isWiki => boolean().withDefault(const Constant(false))();
-  TextColumn get inviteCode => text().nullable()();
-  TextColumn get members =>
-      text().map(const StringListConverter()).withDefault(const Constant('["我"]'))();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
-  TextColumn get syncStatus => text().withDefault(const Constant('local'))();
   DateTimeColumn get deletedAt => dateTime().nullable()();
 
   @override
@@ -97,7 +90,6 @@ class CheckinLogs extends Table {
   TextColumn get shopId => text().references(Shops, #id)();
   DateTimeColumn get visitedAt => dateTime()();
   TextColumn get note => text().withDefault(const Constant(''))();
-  TextColumn get author => text().withDefault(const Constant('我'))();
   DateTimeColumn get createdAt => dateTime()();
 
   @override

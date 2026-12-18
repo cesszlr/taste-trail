@@ -542,6 +542,24 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet>
     });
   }
 
+  Future<void> _reorderCategories(
+    List<String> displayCategories,
+    int oldIndex,
+    int newIndex,
+  ) async {
+    if (oldIndex < 0 ||
+        oldIndex >= displayCategories.length ||
+        newIndex < 0 ||
+        newIndex >= displayCategories.length ||
+        oldIndex == newIndex) {
+      return;
+    }
+    final List<String> reordered = List<String>.of(displayCategories);
+    final String moved = reordered.removeAt(oldIndex);
+    reordered.insert(newIndex, moved);
+    await ref.read(quickCategoriesProvider.notifier).setOrder(reordered);
+  }
+
   Future<void> _submitNewCategory() async {
     final String name = _newCategoryController.text.trim();
     if (name.isEmpty) return;
@@ -573,6 +591,24 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet>
     setState(() {
       _selectedTags.remove(tag);
     });
+  }
+
+  Future<void> _reorderTags(
+    List<String> displayTags,
+    int oldIndex,
+    int newIndex,
+  ) async {
+    if (oldIndex < 0 ||
+        oldIndex >= displayTags.length ||
+        newIndex < 0 ||
+        newIndex >= displayTags.length ||
+        oldIndex == newIndex) {
+      return;
+    }
+    final List<String> reordered = List<String>.of(displayTags);
+    final String moved = reordered.removeAt(oldIndex);
+    reordered.insert(newIndex, moved);
+    await ref.read(quickTagsProvider.notifier).setOrder(reordered);
   }
 
   Future<void> _submitNewTag() async {
@@ -1179,79 +1215,51 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet>
                     ),
                   ],
                   const SizedBox(height: TasteTrailSpacing.lg),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: <Widget>[
-                      Text(
-                        '品类',
-                        style: TextStyle(fontSize: 12, color: c.textMuted),
-                      ),
-                      GestureDetector(
-                        key: const Key('manage_categories_button'),
-                        onTap: () => setState(
-                          () => _managingCategories = !_managingCategories,
-                        ),
-                        behavior: HitTestBehavior.opaque,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                            vertical: 4,
-                          ),
-                          child: Text(
-                            _managingCategories ? '完成' : '管理',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: _managingCategories
-                                  ? c.brandTextOnTint
-                                  : c.textMuted,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                  TasteEditableSectionHeader(
+                    title: '品类',
+                    isEditing: _managingCategories,
+                    doneButtonKey: const Key('done_categories_button'),
+                    onDone: () => setState(() => _managingCategories = false),
                   ),
-                  const SizedBox(height: TasteTrailSpacing.sm),
-                  Wrap(
-                    spacing: TasteTrailSpacing.sm,
-                    runSpacing: TasteTrailSpacing.sm,
-                    children: <Widget>[
-                      ...displayCategories.map((String cat) {
-                        return TasteChip(
-                          label: cat,
-                          selected: _category == cat,
-                          tone: TasteChipTone.tinted,
-                          padding: _managingCategories
-                              ? const EdgeInsets.fromLTRB(12, 6, 6, 6)
-                              : const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 6,
-                                ),
-                          onTap: () => _selectCategory(cat),
-                          onDelete: _managingCategories
-                              ? () => _deleteCategory(cat, savedCategories)
-                              : null,
-                        );
-                      }),
-                      TasteChip(
-                        key: const Key('add_category_chip'),
-                        label: _addingCategory ? '收起' : '+ 新增',
-                        selected: _addingCategory,
-                        tone: TasteChipTone.tinted,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
+                  const SizedBox(height: TasteTrailSpacing.xs),
+                  TasteEditableChipGroup(
+                    key: const Key('editable_categories_group'),
+                    items: displayCategories,
+                    selectedItems: _category.isEmpty
+                        ? const <String>{}
+                        : <String>{_category},
+                    isEditing: _managingCategories,
+                    onEnterEditMode: () => setState(() {
+                      _managingCategories = true;
+                      _managingTags = false;
+                    }),
+                    onTapItem: _selectCategory,
+                    onDeleteItem: (String cat) =>
+                        _deleteCategory(cat, savedCategories),
+                    onReorder: (int oldIndex, int newIndex) =>
+                        _reorderCategories(
+                          displayCategories,
+                          oldIndex,
+                          newIndex,
                         ),
-                        onTap: () {
-                          setState(() {
-                            _addingCategory = !_addingCategory;
-                          });
-                          if (_addingCategory) {
-                            _newCategoryFocusNode.requestFocus();
-                          }
-                        },
+                    trailing: TasteChip(
+                      key: const Key('add_category_chip'),
+                      label: _addingCategory ? '收起' : '+ 新增',
+                      selected: _addingCategory,
+                      tone: TasteChipTone.tinted,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
                       ),
-                    ],
+                      onTap: () {
+                        setState(() {
+                          _addingCategory = !_addingCategory;
+                        });
+                        if (_addingCategory) {
+                          _newCategoryFocusNode.requestFocus();
+                        }
+                      },
+                    ),
                   ),
                   if (_addingCategory) ...<Widget>[
                     const SizedBox(height: TasteTrailSpacing.sm),
@@ -1395,7 +1403,7 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet>
                               vertical: 4,
                             ),
                             child: Text(
-                              '全部 / 管理',
+                              '全部',
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
@@ -1442,9 +1450,12 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet>
                   const SizedBox(height: TasteTrailSpacing.sm),
                   GestureDetector(
                     key: const Key('toggle_optional_fields_button'),
-                    onTap: () => setState(
-                      () => _showOptionalFields = !_showOptionalFields,
-                    ),
+                    onTap: () => setState(() {
+                      _showOptionalFields = !_showOptionalFields;
+                      if (!_showOptionalFields) {
+                        _managingTags = false;
+                      }
+                    }),
                     behavior: HitTestBehavior.opaque,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
@@ -1493,80 +1504,46 @@ class _QuickLogSheetState extends ConsumerState<QuickLogSheet>
                   ),
                   if (_showOptionalFields) ...<Widget>[
                     const SizedBox(height: TasteTrailSpacing.sm),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: <Widget>[
-                        Text(
-                          _selectedTags.isEmpty
-                              ? '标签 · 多选'
-                              : '标签 · 多选（已选 ${_selectedTags.length}）',
-                          style: TextStyle(fontSize: 12, color: c.textMuted),
-                        ),
-                        GestureDetector(
-                          key: const Key('manage_tags_button'),
-                          onTap: () =>
-                              setState(() => _managingTags = !_managingTags),
-                          behavior: HitTestBehavior.opaque,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 4,
-                              vertical: 4,
-                            ),
-                            child: Text(
-                              _managingTags ? '完成' : '管理',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: _managingTags
-                                    ? c.brandTextOnTint
-                                    : c.textMuted,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                    TasteEditableSectionHeader(
+                      title: _selectedTags.isEmpty
+                          ? '标签 · 多选'
+                          : '标签 · 多选（已选 ${_selectedTags.length}）',
+                      isEditing: _managingTags,
+                      doneButtonKey: const Key('done_tags_button'),
+                      onDone: () => setState(() => _managingTags = false),
                     ),
-                    const SizedBox(height: TasteTrailSpacing.sm),
-                    Wrap(
-                      spacing: TasteTrailSpacing.sm,
-                      runSpacing: TasteTrailSpacing.sm,
-                      children: <Widget>[
-                        ...displayTags.map((String tag) {
-                          return TasteChip(
-                            label: tag,
-                            selected: _selectedTags.contains(tag),
-                            tone: TasteChipTone.tinted,
-                            padding: _managingTags
-                                ? const EdgeInsets.fromLTRB(12, 6, 6, 6)
-                                : const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 6,
-                                  ),
-                            onTap: () => _toggleTag(tag),
-                            onDelete: _managingTags
-                                ? () => _deleteTag(tag, savedTags)
-                                : null,
-                          );
-                        }),
-                        TasteChip(
-                          key: const Key('add_tag_chip'),
-                          label: _addingTag ? '收起' : '+ 新增',
-                          selected: _addingTag,
-                          tone: TasteChipTone.tinted,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          onTap: () {
-                            setState(() {
-                              _addingTag = !_addingTag;
-                            });
-                            if (_addingTag) {
-                              _newTagFocusNode.requestFocus();
-                            }
-                          },
+                    const SizedBox(height: TasteTrailSpacing.xs),
+                    TasteEditableChipGroup(
+                      key: const Key('editable_tags_group'),
+                      items: displayTags,
+                      selectedItems: _selectedTags.toSet(),
+                      isEditing: _managingTags,
+                      onEnterEditMode: () => setState(() {
+                        _managingTags = true;
+                        _managingCategories = false;
+                      }),
+                      onTapItem: _toggleTag,
+                      onDeleteItem: (String tag) => _deleteTag(tag, savedTags),
+                      onReorder: (int oldIndex, int newIndex) =>
+                          _reorderTags(displayTags, oldIndex, newIndex),
+                      trailing: TasteChip(
+                        key: const Key('add_tag_chip'),
+                        label: _addingTag ? '收起' : '+ 新增',
+                        selected: _addingTag,
+                        tone: TasteChipTone.tinted,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
                         ),
-                      ],
+                        onTap: () {
+                          setState(() {
+                            _addingTag = !_addingTag;
+                          });
+                          if (_addingTag) {
+                            _newTagFocusNode.requestFocus();
+                          }
+                        },
+                      ),
                     ),
                     if (_addingTag) ...<Widget>[
                       const SizedBox(height: TasteTrailSpacing.sm),

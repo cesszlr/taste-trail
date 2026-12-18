@@ -160,11 +160,9 @@ class ShopSummaryCard extends StatelessWidget {
               const SizedBox(width: TasteTrailSpacing.sm),
               if (footerTrailing != null)
                 footerTrailing!
-              else
+              else if (shop.avoid.isNotEmpty)
                 Text(
-                  shop.avoid.isNotEmpty
-                      ? '避雷：${shop.avoid.first.split('（').first}'
-                      : shop.updatedBy.split(' · ').first,
+                  '避雷：${shop.avoid.first.split('（').first}',
                   style: TextStyle(fontSize: 12, color: c.textMuted),
                 ),
             ],

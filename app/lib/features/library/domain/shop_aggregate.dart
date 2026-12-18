@@ -4,26 +4,17 @@ class TasteCollection {
   const TasteCollection({
     required this.id,
     required this.name,
-    required this.isWiki,
-    this.inviteCode,
-    required this.members,
   });
 
   factory TasteCollection.fromRow(Collection row) {
     return TasteCollection(
       id: row.id,
       name: row.name,
-      isWiki: row.isWiki,
-      inviteCode: row.inviteCode,
-      members: row.members,
     );
   }
 
   final String id;
   final String name;
-  final bool isWiki;
-  final String? inviteCode;
-  final List<String> members;
 }
 
 class ShopAggregate {

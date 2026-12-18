@@ -122,7 +122,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                   _ActionTile(
                     key: const Key('detail_action_copy'),
                     label: '复制到其他集合',
-                    subtitle: '同步关联到「我的私藏」或共享集合',
+                    subtitle: '关联到其他个人集合',
                     textColor: c.textPrimary,
                     onTap: () =>
                         Navigator.of(sheetCtx).pop(_DetailMenuAction.copy),
@@ -520,7 +520,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                                   ),
                                 ),
                                 Text(
-                                  shop.updatedBy,
+                                  '${shop.updatedAt.month}月${shop.updatedAt.day}日更新',
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: c.textMuted,
@@ -627,9 +627,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                                   children: agg.collections
                                       .map(
                                         (TasteCollection col) => TasteChip(
-                                          label: col.members.length > 1
-                                              ? '${col.name} · ${col.members.length}人'
-                                              : col.name,
+                                          label: col.name,
                                           tone: TasteChipTone.softTint,
                                           fontSize: 12,
                                           padding: const EdgeInsets.symmetric(
@@ -729,7 +727,7 @@ class _ShopDetailScreenState extends ConsumerState<ShopDetailScreen> {
                                                   CrossAxisAlignment.start,
                                               children: <Widget>[
                                                 Text(
-                                                  '${log.visitedAt.month}月${log.visitedAt.day}日 · ${log.author}',
+                                                  '${log.visitedAt.year}年${log.visitedAt.month}月${log.visitedAt.day}日',
                                                   style:
                                                       TasteTrailTypography.mono(
                                                     color: c.brandTextOnTint,

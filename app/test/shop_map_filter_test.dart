@@ -34,15 +34,11 @@ ShopAggregate _makeAgg({
       lastVisitedAt: now,
       createdAt: now,
       updatedAt: now,
-      updatedBy: '我',
-      syncStatus: 'local',
     ),
     collections: <TasteCollection>[
       TasteCollection(
         id: collectionId,
         name: '我的私藏',
-        isWiki: false,
-        members: const <String>['我'],
       ),
     ],
     logs: const <CheckinLog>[],

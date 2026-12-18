@@ -299,12 +299,20 @@ void main() {
         expect(updated, isNot(contains('中餐')));
         expect(updated.where((String c) => c == '云贵菜').length, 1);
 
+        // Reorder and verify persistence.
+        final String moved = updated.last;
+        await container
+            .read(quickCategoriesProvider.notifier)
+            .reorderCategories(updated.length - 1, 0);
+        final List<String> reordered = container.read(quickCategoriesProvider);
+        expect(reordered.first, moved);
+
         // Re-create container to verify SharedPreferences persistence.
         final ProviderContainer reloaded = ProviderContainer();
         addTearDown(reloaded.dispose);
         reloaded.read(quickCategoriesProvider);
         await Future<void>.delayed(const Duration(milliseconds: 20));
-        expect(reloaded.read(quickCategoriesProvider), updated);
+        expect(reloaded.read(quickCategoriesProvider), reordered);
       },
     );
   });
@@ -328,11 +336,19 @@ void main() {
         expect(updated, isNot(contains('性价比高')));
         expect(updated.where((String t) => t == '停车方便').length, 1);
 
+        // Reorder and verify persistence.
+        final String moved = updated.last;
+        await container
+            .read(quickTagsProvider.notifier)
+            .reorderTags(updated.length - 1, 0);
+        final List<String> reordered = container.read(quickTagsProvider);
+        expect(reordered.first, moved);
+
         final ProviderContainer reloaded = ProviderContainer();
         addTearDown(reloaded.dispose);
         reloaded.read(quickTagsProvider);
         await Future<void>.delayed(const Duration(milliseconds: 20));
-        expect(reloaded.read(quickTagsProvider), updated);
+        expect(reloaded.read(quickTagsProvider), reordered);
       },
     );
   });
@@ -376,16 +392,20 @@ void main() {
         expect(find.text('记一家'), findsOneWidget);
         expect(find.text('中餐'), findsOneWidget);
 
-        // Enter manage mode and delete an existing category.
-        await tester.tap(find.byKey(const Key('manage_categories_button')));
-        await tester.pumpAndSettle();
+        // Enter edit mode via long-press and delete an existing category.
+        expect(find.byKey(const Key('done_categories_button')), findsNothing);
+        await tester.longPress(find.text('中餐'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 220));
+        expect(find.byKey(const Key('done_categories_button')), findsOneWidget);
         final Finder deleteDefaultCategory = find.bySemanticsLabel('删除中餐');
         await tester.ensureVisible(deleteDefaultCategory);
         await tester.tap(deleteDefaultCategory);
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 200));
         expect(find.text('中餐'), findsNothing);
-        await tester.tap(find.byKey(const Key('manage_categories_button')));
+        await tester.tap(find.byKey(const Key('done_categories_button')));
         await tester.pumpAndSettle();
+        expect(find.byKey(const Key('done_categories_button')), findsNothing);
 
         // Add a new category.
         await tester.ensureVisible(find.byKey(const Key('add_category_chip')));
@@ -661,22 +681,35 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('停车方便'), findsOneWidget);
 
-        // Delete a preset tag in manage mode.
-        final Finder manageTagsBtn = find.byKey(const Key('manage_tags_button'));
-        await tester.ensureVisible(manageTagsBtn);
+        // Enter category edit mode first, then long-press a tag to verify
+        // cross-group mutual exclusion and delete a preset tag.
+        await tester.ensureVisible(find.text('火锅'));
         await tester.pumpAndSettle();
-        await tester.tap(manageTagsBtn);
-        await tester.pumpAndSettle();
+        await tester.longPress(find.text('火锅'));
+        await tester.pump(const Duration(milliseconds: 220));
+        expect(find.byKey(const Key('done_categories_button')), findsOneWidget);
+
+        await tester.ensureVisible(find.text('性价比高'));
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.longPress(find.text('性价比高'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 220));
+        expect(find.byKey(const Key('done_categories_button')), findsNothing);
+        expect(find.byKey(const Key('done_tags_button')), findsOneWidget);
+
         final Finder deleteTag = find.bySemanticsLabel('删除性价比高');
         await tester.ensureVisible(deleteTag);
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 100));
         await tester.tap(deleteTag);
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 200));
         expect(find.text('性价比高'), findsNothing);
-        await tester.ensureVisible(manageTagsBtn);
+
+        final Finder doneTagsBtn = find.byKey(const Key('done_tags_button'));
+        await tester.ensureVisible(doneTagsBtn);
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.tap(doneTagsBtn);
         await tester.pumpAndSettle();
-        await tester.tap(manageTagsBtn);
-        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('done_tags_button')), findsNothing);
 
         // Enter shop name and save.
         final Finder shopNameInput = find.byKey(const Key('shop_name_input'));

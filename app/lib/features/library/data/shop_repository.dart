@@ -98,13 +98,11 @@ abstract interface class ShopRepository {
 
   Future<String> createCollection({
     required String name,
-    required bool isWiki,
   });
 
   Future<void> updateCollection({
     required String collectionId,
     required String name,
-    required bool isWiki,
     DateTime? now,
   });
 
@@ -231,7 +229,6 @@ class DriftShopRepository implements ShopRepository {
               lastVisitedAt: Value<DateTime?>(checkedIn ? timestamp : null),
               createdAt: timestamp,
               updatedAt: timestamp,
-              updatedBy: const Value<String>('我 · 刚刚记录'),
             ),
           );
 
@@ -321,7 +318,6 @@ class DriftShopRepository implements ShopRepository {
           visits: Value<int>(nextVisits),
           lastVisitedAt: Value<DateTime?>(nextLastVisited),
           updatedAt: Value<DateTime>(timestamp),
-          updatedBy: const Value<String>('我 · 刚刚编辑'),
         ),
       );
 
@@ -471,7 +467,6 @@ class DriftShopRepository implements ShopRepository {
           visits: Value<int>(existing.visits + 1),
           lastVisitedAt: Value<DateTime?>(timestamp),
           updatedAt: Value<DateTime>(timestamp),
-          updatedBy: const Value<String>('我 · 刚刚再打卡'),
         ),
       );
 
@@ -519,7 +514,6 @@ class DriftShopRepository implements ShopRepository {
           visits: Value<int>(existing.visits == 0 ? 1 : existing.visits + 1),
           lastVisitedAt: Value<DateTime?>(timestamp),
           updatedAt: Value<DateTime>(timestamp),
-          updatedBy: const Value<String>('我 · 打卡转正'),
         ),
       );
 
@@ -581,7 +575,6 @@ class DriftShopRepository implements ShopRepository {
           mustOrder: Value<List<String>>(updatedMust),
           avoid: Value<List<String>>(updatedAvoid),
           updatedAt: Value<DateTime>(timestamp),
-          updatedBy: Value<String>('我 · 增补${isMustOrder ? '必点菜' : '避雷菜'}'),
         ),
       );
     });
@@ -590,20 +583,14 @@ class DriftShopRepository implements ShopRepository {
   @override
   Future<String> createCollection({
     required String name,
-    required bool isWiki,
   }) async {
     final DateTime timestamp = DateTime.now();
     final String id = 'col-${_uuid.v4().substring(0, 8)}';
-    final String? code =
-        isWiki ? 'TT-${_uuid.v4().substring(0, 6).toUpperCase()}' : null;
 
     await _db.into(_db.collections).insert(
           CollectionsCompanion.insert(
             id: id,
             name: name.trim(),
-            isWiki: Value<bool>(isWiki),
-            inviteCode: Value<String?>(code),
-            members: const Value<List<String>>(<String>['我']),
             createdAt: timestamp,
             updatedAt: timestamp,
           ),
@@ -615,7 +602,6 @@ class DriftShopRepository implements ShopRepository {
   Future<void> updateCollection({
     required String collectionId,
     required String name,
-    required bool isWiki,
     DateTime? now,
   }) async {
     final String cleaned = name.trim();
@@ -631,21 +617,11 @@ class DriftShopRepository implements ShopRepository {
           .getSingleOrNull();
       if (existing == null) return false;
 
-      final bool effectiveIsShared =
-          collectionId == kDefaultCollectionId ? false : isWiki;
-      final String? inviteCode = effectiveIsShared
-          ? ((existing.inviteCode != null && existing.inviteCode!.isNotEmpty)
-              ? existing.inviteCode
-              : 'TT-${_uuid.v4().substring(0, 6).toUpperCase()}')
-          : null;
-
       await (_db.update(_db.collections)
             ..where(($CollectionsTable c) => c.id.equals(collectionId)))
           .write(
         CollectionsCompanion(
           name: Value<String>(cleaned),
-          isWiki: Value<bool>(effectiveIsShared),
-          inviteCode: Value<String?>(inviteCode),
           updatedAt: Value<DateTime>(timestamp),
         ),
       );

@@ -415,7 +415,6 @@ void main() {
       expect(cols.length, 1);
       expect(cols.first.id, 'col-private');
       expect(cols.first.name, '我的私藏');
-      expect(cols.first.isWiki, isFalse);
       expect(shops, isEmpty);
     });
 
@@ -470,44 +469,35 @@ void main() {
       await db.close();
     });
 
-    test('updateCollection renames and toggles shared invite code', () async {
+    test('updateCollection renames custom and default collections', () async {
       final String colId = await repo.createCollection(
         name: '周末咖啡',
-        isWiki: false,
       );
 
       await repo.updateCollection(
         collectionId: colId,
         name: '周末咖啡地图',
-        isWiki: true,
         now: anchor.add(const Duration(minutes: 5)),
       );
 
       List<TasteCollection> cols = await repo.watchCollections().first;
       TasteCollection updated = cols.firstWhere((TasteCollection c) => c.id == colId);
       expect(updated.name, '周末咖啡地图');
-      expect(updated.isWiki, isTrue);
-      expect(updated.inviteCode, isNotNull);
-      expect(updated.inviteCode, isNotEmpty);
 
       await repo.updateCollection(
         collectionId: colId,
         name: '私藏咖啡',
-        isWiki: false,
         now: anchor.add(const Duration(minutes: 10)),
       );
 
       cols = await repo.watchCollections().first;
       updated = cols.firstWhere((TasteCollection c) => c.id == colId);
       expect(updated.name, '私藏咖啡');
-      expect(updated.isWiki, isFalse);
-      expect(updated.inviteCode, isNull);
 
-      // Default collection can be renamed but remains personal (non-shared).
+      // Default collection can also be renamed cleanly.
       await repo.updateCollection(
         collectionId: kDefaultCollectionId,
         name: '常去清单',
-        isWiki: true,
         now: anchor.add(const Duration(minutes: 15)),
       );
       cols = await repo.watchCollections().first;
@@ -515,8 +505,6 @@ void main() {
         (TasteCollection c) => c.id == kDefaultCollectionId,
       );
       expect(defaultCol.name, '常去清单');
-      expect(defaultCol.isWiki, isFalse);
-      expect(defaultCol.inviteCode, isNull);
     });
 
     test('deleteCollection forbids deleting default collection', () async {
@@ -530,11 +518,9 @@ void main() {
         () async {
       final String colA = await repo.createCollection(
         name: '公司午饭',
-        isWiki: true,
       );
       final String colB = await repo.createCollection(
         name: '周末探店',
-        isWiki: false,
       );
 
       final String exclusiveShopId = await repo.createShop(

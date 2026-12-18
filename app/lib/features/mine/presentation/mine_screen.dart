@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,7 +14,7 @@ import '../../library/data/shop_repository.dart';
 import '../../library/data/shop_repository_provider.dart';
 import '../../library/domain/shop_aggregate.dart';
 
-enum _CollectionMenuAction { edit, copyInvite, delete }
+enum _CollectionMenuAction { edit, delete }
 
 class MineScreen extends ConsumerWidget {
   const MineScreen({super.key});
@@ -24,50 +23,32 @@ class MineScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
   ) async {
-    final ({String name, bool isShared})? result =
-        await showGeneralDialog<({String name, bool isShared})>(
-          context: context,
-          barrierDismissible: true,
-          barrierLabel:
-              MaterialLocalizations.of(context).modalBarrierDismissLabel,
-          barrierColor: context.ttColors.scrim,
-          transitionDuration: TasteTrailMotion.resolve(
-            context,
-            TasteTrailMotion.fast,
-          ),
-          pageBuilder: (
-            BuildContext dialogCtx,
-            Animation<double> animation,
-            Animation<double> secondaryAnimation,
-          ) =>
-              const _CollectionFormDialog(
-            title: '新建集合',
-            confirmLabel: '创建',
-            initialName: '',
-            initialIsShared: true,
-            isDefaultCollection: false,
-            hintText: '例如：周末咖啡地图',
-            inputKey: Key('collection_name_input'),
-            saveButtonKey: Key('create_collection_save_button'),
-          ),
-        );
-    if (result == null) return;
-    await ref.read(shopRepositoryProvider).createCollection(
-          name: result.name,
-          isWiki: result.isShared,
-        );
-  }
-
-  Future<void> _copyInviteCode(BuildContext context, String code) async {
-    await Clipboard.setData(ClipboardData(text: code));
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('已复制邀请口令：$code'),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-    }
+    final String? name = await showGeneralDialog<String>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: context.ttColors.scrim,
+      transitionDuration: TasteTrailMotion.resolve(
+        context,
+        TasteTrailMotion.fast,
+      ),
+      pageBuilder: (
+        BuildContext dialogCtx,
+        Animation<double> animation,
+        Animation<double> secondaryAnimation,
+      ) =>
+          const _CollectionFormDialog(
+        title: '新建集合',
+        confirmLabel: '创建',
+        initialName: '',
+        isDefaultCollection: false,
+        hintText: '例如：周末咖啡地图',
+        inputKey: Key('collection_name_input'),
+        saveButtonKey: Key('create_collection_save_button'),
+      ),
+    );
+    if (name == null) return;
+    await ref.read(shopRepositoryProvider).createCollection(name: name);
   }
 
   Future<void> _showCollectionMenuSheet(
@@ -79,9 +60,6 @@ class MineScreen extends ConsumerWidget {
   }) async {
     final TasteTrailColors c = context.ttColors;
     final bool isDefault = collection.id == kDefaultCollectionId;
-    final bool hasInvite = collection.isWiki &&
-        collection.inviteCode != null &&
-        collection.inviteCode!.isNotEmpty;
 
     final _CollectionMenuAction? action =
         await showModalBottomSheet<_CollectionMenuAction>(
@@ -126,24 +104,12 @@ class MineScreen extends ConsumerWidget {
                   _CollectionActionTile(
                     key: const Key('collection_action_edit'),
                     label: '编辑集合',
-                    subtitle: isDefault ? '修改默认集合名称' : '修改集合名称或共享方式',
+                    subtitle: isDefault ? '修改默认集合名称' : '修改集合名称',
                     textColor: c.textPrimary,
                     onTap: () => Navigator.of(
                       sheetCtx,
                     ).pop(_CollectionMenuAction.edit),
                   ),
-                  if (hasInvite) ...<Widget>[
-                    const SizedBox(height: TasteTrailSpacing.sm),
-                    _CollectionActionTile(
-                      key: const Key('collection_action_invite'),
-                      label: '复制邀请口令',
-                      subtitle: collection.inviteCode!,
-                      textColor: c.textPrimary,
-                      onTap: () => Navigator.of(
-                        sheetCtx,
-                      ).pop(_CollectionMenuAction.copyInvite),
-                    ),
-                  ],
                   if (!isDefault) ...<Widget>[
                     const SizedBox(height: TasteTrailSpacing.sm),
                     _CollectionActionTile(
@@ -166,8 +132,6 @@ class MineScreen extends ConsumerWidget {
     switch (action) {
       case _CollectionMenuAction.edit:
         await _showEditCollectionDialog(context, ref, collection);
-      case _CollectionMenuAction.copyInvite:
-        await _copyInviteCode(context, collection.inviteCode!);
       case _CollectionMenuAction.delete:
         await _confirmDeleteCollection(
           context,
@@ -185,38 +149,34 @@ class MineScreen extends ConsumerWidget {
     TasteCollection collection,
   ) async {
     final bool isDefault = collection.id == kDefaultCollectionId;
-    final ({String name, bool isShared})? result =
-        await showGeneralDialog<({String name, bool isShared})>(
-          context: context,
-          barrierDismissible: true,
-          barrierLabel:
-              MaterialLocalizations.of(context).modalBarrierDismissLabel,
-          barrierColor: context.ttColors.scrim,
-          transitionDuration: TasteTrailMotion.resolve(
-            context,
-            TasteTrailMotion.fast,
-          ),
-          pageBuilder: (
-            BuildContext dialogCtx,
-            Animation<double> animation,
-            Animation<double> secondaryAnimation,
-          ) =>
-              _CollectionFormDialog(
-            title: '编辑集合',
-            confirmLabel: '保存',
-            initialName: collection.name,
-            initialIsShared: collection.isWiki,
-            isDefaultCollection: isDefault,
-            hintText: '输入集合名称',
-            inputKey: const Key('edit_collection_name_input'),
-            saveButtonKey: const Key('edit_collection_save_button'),
-          ),
-        );
-    if (result == null) return;
+    final String? name = await showGeneralDialog<String>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: context.ttColors.scrim,
+      transitionDuration: TasteTrailMotion.resolve(
+        context,
+        TasteTrailMotion.fast,
+      ),
+      pageBuilder: (
+        BuildContext dialogCtx,
+        Animation<double> animation,
+        Animation<double> secondaryAnimation,
+      ) =>
+          _CollectionFormDialog(
+        title: '编辑集合',
+        confirmLabel: '保存',
+        initialName: collection.name,
+        isDefaultCollection: isDefault,
+        hintText: '输入集合名称',
+        inputKey: const Key('edit_collection_name_input'),
+        saveButtonKey: const Key('edit_collection_save_button'),
+      ),
+    );
+    if (name == null) return;
     await ref.read(shopRepositoryProvider).updateCollection(
           collectionId: collection.id,
-          name: result.name,
-          isWiki: isDefault ? false : result.isShared,
+          name: name,
         );
   }
 
@@ -303,8 +263,7 @@ class MineScreen extends ConsumerWidget {
     final int wishCount = shops
         .where((ShopAggregate s) => s.shop.status == ShopStatus.wishlist)
         .length;
-    final int wikiCount =
-        collections.where((TasteCollection col) => col.isWiki).length;
+    final int collectionCount = collections.length;
     final int totalVisits = shops.fold<int>(
       0,
       (int sum, ShopAggregate item) => sum + item.shop.visits,
@@ -367,7 +326,7 @@ class MineScreen extends ConsumerWidget {
                 const SizedBox(width: TasteTrailSpacing.sm),
                 Expanded(child: _StatCard(label: '想吃清单', value: '$wishCount')),
                 const SizedBox(width: TasteTrailSpacing.sm),
-                Expanded(child: _StatCard(label: '共享集合', value: '$wikiCount')),
+                Expanded(child: _StatCard(label: '集合数', value: '$collectionCount')),
               ],
             ),
             const SizedBox(height: TasteTrailSpacing.md),
@@ -531,13 +490,6 @@ class MineScreen extends ConsumerWidget {
                         )
                         .length;
                     final bool isDefault = col.id == kDefaultCollectionId;
-                    final String typeLabel = isDefault
-                        ? '默认私藏'
-                        : col.isWiki
-                            ? (col.members.length > 1
-                                ? '${col.members.length}人共享'
-                                : '共享集合')
-                            : '个人私藏';
                     return Padding(
                       padding: const EdgeInsets.only(
                         bottom: TasteTrailSpacing.sm,
@@ -551,6 +503,7 @@ class MineScreen extends ConsumerWidget {
                           ),
                         ),
                         child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Row(
                               children: <Widget>[
@@ -565,17 +518,17 @@ class MineScreen extends ConsumerWidget {
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: TasteTrailSpacing.sm),
-                                Text(
-                                  typeLabel,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: col.isWiki
-                                        ? c.brandTextOnTint
-                                        : c.textMuted,
+                                if (isDefault) ...<Widget>[
+                                  const SizedBox(width: TasteTrailSpacing.sm),
+                                  Text(
+                                    '默认集合',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: c.textMuted,
+                                    ),
                                   ),
-                                ),
+                                ],
                                 const SizedBox(width: TasteTrailSpacing.xs),
                                 GestureDetector(
                                   key: Key('collection_menu_${col.id}'),
@@ -603,45 +556,12 @@ class MineScreen extends ConsumerWidget {
                               ],
                             ),
                             const SizedBox(height: TasteTrailSpacing.xs),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: <Widget>[
-                                Expanded(
-                                  child: Text(
-                                    col.isWiki
-                                        ? '共 $shopCount 家店 · 成员：${col.members.join('、')}'
-                                        : '共 $shopCount 家店',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: c.textSecondary,
-                                    ),
-                                  ),
-                                ),
-                                if (col.isWiki &&
-                                    col.inviteCode != null &&
-                                    col.inviteCode!.isNotEmpty)
-                                  GestureDetector(
-                                    onTap: () => _copyInviteCode(
-                                      context,
-                                      col.inviteCode!,
-                                    ),
-                                    behavior: HitTestBehavior.opaque,
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 4,
-                                        vertical: 6,
-                                      ),
-                                      child: Text(
-                                        '邀请好友',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                          color: c.brandTextOnTint,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                              ],
+                            Text(
+                              '共 $shopCount 家店',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: c.textSecondary,
+                              ),
                             ),
                           ],
                         ),
@@ -773,7 +693,6 @@ class _CollectionFormDialog extends StatefulWidget {
     required this.title,
     required this.confirmLabel,
     required this.initialName,
-    required this.initialIsShared,
     required this.isDefaultCollection,
     required this.hintText,
     required this.inputKey,
@@ -783,7 +702,6 @@ class _CollectionFormDialog extends StatefulWidget {
   final String title;
   final String confirmLabel;
   final String initialName;
-  final bool initialIsShared;
   final bool isDefaultCollection;
   final String hintText;
   final Key inputKey;
@@ -795,13 +713,11 @@ class _CollectionFormDialog extends StatefulWidget {
 
 class _CollectionFormDialogState extends State<_CollectionFormDialog> {
   late final TextEditingController _nameController;
-  late bool _isShared;
 
   @override
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.initialName);
-    _isShared = widget.initialIsShared;
   }
 
   @override
@@ -813,7 +729,7 @@ class _CollectionFormDialogState extends State<_CollectionFormDialog> {
   void _submit() {
     final String name = _nameController.text.trim();
     if (name.isEmpty) return;
-    Navigator.of(context).pop((name: name, isShared: _isShared));
+    Navigator.of(context).pop(name);
   }
 
   @override
@@ -847,32 +763,13 @@ class _CollectionFormDialogState extends State<_CollectionFormDialog> {
               hintText: widget.hintText,
               onSubmitted: (_) => _submit(),
             ),
-            const SizedBox(height: TasteTrailSpacing.md),
-            if (widget.isDefaultCollection)
+            if (widget.isDefaultCollection) ...<Widget>[
+              const SizedBox(height: TasteTrailSpacing.md),
               Text(
-                '默认个人集合不可删除，仅支持修改名称。',
+                '默认集合不可删除，仅支持修改名称。',
                 style: TextStyle(fontSize: 12, color: c.textSecondary),
-              )
-            else
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: TasteChip(
-                      label: '共享集合',
-                      selected: _isShared,
-                      onTap: () => setState(() => _isShared = true),
-                    ),
-                  ),
-                  const SizedBox(width: TasteTrailSpacing.sm),
-                  Expanded(
-                    child: TasteChip(
-                      label: '个人私藏',
-                      selected: !_isShared,
-                      onTap: () => setState(() => _isShared = false),
-                    ),
-                  ),
-                ],
               ),
+            ],
             const SizedBox(height: TasteTrailSpacing.xl),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
